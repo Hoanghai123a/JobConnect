@@ -17,6 +17,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiUidCounterRouteImport } from './routes/api/uid-counter'
+import { Route as ApiLeaveReportRouteImport } from './routes/api/leave-report'
 import { Route as ApiLeaderboardRouteImport } from './routes/api/leaderboard'
 import { Route as AuthenticatedWorkRouteImport } from './routes/_authenticated/work'
 import { Route as AuthenticatedWeeklyCheckinRouteImport } from './routes/_authenticated/weekly-checkin'
@@ -62,6 +63,7 @@ import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminRewardsRouteImport } from './routes/_authenticated/admin/rewards'
 import { Route as AuthenticatedAdminManageRouteImport } from './routes/_authenticated/admin/manage'
 import { Route as AuthenticatedAdminLogsRouteImport } from './routes/_authenticated/admin/logs'
+import { Route as AuthenticatedAdminLeaveReportsRouteImport } from './routes/_authenticated/admin/leave-reports'
 import { Route as AuthenticatedAdminLeaderboardRouteImport } from './routes/_authenticated/admin/leaderboard'
 import { Route as AuthenticatedAdminImportsRouteImport } from './routes/_authenticated/admin/imports'
 import { Route as AuthenticatedAdminCoinSettingsRouteImport } from './routes/_authenticated/admin/coin-settings'
@@ -113,6 +115,11 @@ const IndexRoute = IndexRouteImport.update({
 const ApiUidCounterRoute = ApiUidCounterRouteImport.update({
   id: '/api/uid-counter',
   path: '/api/uid-counter',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLeaveReportRoute = ApiLeaveReportRouteImport.update({
+  id: '/api/leave-report',
+  path: '/api/leave-report',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLeaderboardRoute = ApiLeaderboardRouteImport.update({
@@ -350,6 +357,12 @@ const AuthenticatedAdminLogsRoute = AuthenticatedAdminLogsRouteImport.update({
   path: '/admin/logs',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedAdminLeaveReportsRoute =
+  AuthenticatedAdminLeaveReportsRouteImport.update({
+    id: '/admin/leave-reports',
+    path: '/admin/leave-reports',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedAdminLeaderboardRoute =
   AuthenticatedAdminLeaderboardRouteImport.update({
     id: '/admin/leaderboard',
@@ -459,6 +472,7 @@ export interface FileRoutesByFullPath {
   '/weekly-checkin': typeof AuthenticatedWeeklyCheckinRoute
   '/work': typeof AuthenticatedWorkRoute
   '/api/leaderboard': typeof ApiLeaderboardRoute
+  '/api/leave-report': typeof ApiLeaveReportRoute
   '/api/uid-counter': typeof ApiUidCounterRoute
   '/admin/accounts': typeof AuthenticatedAdminAccountsRouteWithChildren
   '/admin/approvals': typeof AuthenticatedAdminApprovalsRoute
@@ -466,6 +480,7 @@ export interface FileRoutesByFullPath {
   '/admin/coin-settings': typeof AuthenticatedAdminCoinSettingsRoute
   '/admin/imports': typeof AuthenticatedAdminImportsRoute
   '/admin/leaderboard': typeof AuthenticatedAdminLeaderboardRoute
+  '/admin/leave-reports': typeof AuthenticatedAdminLeaveReportsRoute
   '/admin/logs': typeof AuthenticatedAdminLogsRoute
   '/admin/manage': typeof AuthenticatedAdminManageRoute
   '/admin/rewards': typeof AuthenticatedAdminRewardsRoute
@@ -526,12 +541,14 @@ export interface FileRoutesByTo {
   '/weekly-checkin': typeof AuthenticatedWeeklyCheckinRoute
   '/work': typeof AuthenticatedWorkRoute
   '/api/leaderboard': typeof ApiLeaderboardRoute
+  '/api/leave-report': typeof ApiLeaveReportRoute
   '/api/uid-counter': typeof ApiUidCounterRoute
   '/admin/approvals': typeof AuthenticatedAdminApprovalsRoute
   '/admin/chat-bans': typeof AuthenticatedAdminChatBansRoute
   '/admin/coin-settings': typeof AuthenticatedAdminCoinSettingsRoute
   '/admin/imports': typeof AuthenticatedAdminImportsRoute
   '/admin/leaderboard': typeof AuthenticatedAdminLeaderboardRoute
+  '/admin/leave-reports': typeof AuthenticatedAdminLeaveReportsRoute
   '/admin/logs': typeof AuthenticatedAdminLogsRoute
   '/admin/manage': typeof AuthenticatedAdminManageRoute
   '/admin/rewards': typeof AuthenticatedAdminRewardsRoute
@@ -594,6 +611,7 @@ export interface FileRoutesById {
   '/_authenticated/weekly-checkin': typeof AuthenticatedWeeklyCheckinRoute
   '/_authenticated/work': typeof AuthenticatedWorkRoute
   '/api/leaderboard': typeof ApiLeaderboardRoute
+  '/api/leave-report': typeof ApiLeaveReportRoute
   '/api/uid-counter': typeof ApiUidCounterRoute
   '/_authenticated/admin/accounts': typeof AuthenticatedAdminAccountsRouteWithChildren
   '/_authenticated/admin/approvals': typeof AuthenticatedAdminApprovalsRoute
@@ -601,6 +619,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/coin-settings': typeof AuthenticatedAdminCoinSettingsRoute
   '/_authenticated/admin/imports': typeof AuthenticatedAdminImportsRoute
   '/_authenticated/admin/leaderboard': typeof AuthenticatedAdminLeaderboardRoute
+  '/_authenticated/admin/leave-reports': typeof AuthenticatedAdminLeaveReportsRoute
   '/_authenticated/admin/logs': typeof AuthenticatedAdminLogsRoute
   '/_authenticated/admin/manage': typeof AuthenticatedAdminManageRoute
   '/_authenticated/admin/rewards': typeof AuthenticatedAdminRewardsRoute
@@ -663,6 +682,7 @@ export interface FileRouteTypes {
     | '/weekly-checkin'
     | '/work'
     | '/api/leaderboard'
+    | '/api/leave-report'
     | '/api/uid-counter'
     | '/admin/accounts'
     | '/admin/approvals'
@@ -670,6 +690,7 @@ export interface FileRouteTypes {
     | '/admin/coin-settings'
     | '/admin/imports'
     | '/admin/leaderboard'
+    | '/admin/leave-reports'
     | '/admin/logs'
     | '/admin/manage'
     | '/admin/rewards'
@@ -730,12 +751,14 @@ export interface FileRouteTypes {
     | '/weekly-checkin'
     | '/work'
     | '/api/leaderboard'
+    | '/api/leave-report'
     | '/api/uid-counter'
     | '/admin/approvals'
     | '/admin/chat-bans'
     | '/admin/coin-settings'
     | '/admin/imports'
     | '/admin/leaderboard'
+    | '/admin/leave-reports'
     | '/admin/logs'
     | '/admin/manage'
     | '/admin/rewards'
@@ -797,6 +820,7 @@ export interface FileRouteTypes {
     | '/_authenticated/weekly-checkin'
     | '/_authenticated/work'
     | '/api/leaderboard'
+    | '/api/leave-report'
     | '/api/uid-counter'
     | '/_authenticated/admin/accounts'
     | '/_authenticated/admin/approvals'
@@ -804,6 +828,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/coin-settings'
     | '/_authenticated/admin/imports'
     | '/_authenticated/admin/leaderboard'
+    | '/_authenticated/admin/leave-reports'
     | '/_authenticated/admin/logs'
     | '/_authenticated/admin/manage'
     | '/_authenticated/admin/rewards'
@@ -843,6 +868,7 @@ export interface RootRouteChildren {
   PendingRoute: typeof PendingRoute
   RegisterRoute: typeof RegisterRoute
   ApiLeaderboardRoute: typeof ApiLeaderboardRoute
+  ApiLeaveReportRoute: typeof ApiLeaveReportRoute
   ApiUidCounterRoute: typeof ApiUidCounterRoute
   ApiPublicAdvanceRequestRoute: typeof ApiPublicAdvanceRequestRoute
   ApiPublicAppIconRoute: typeof ApiPublicAppIconRoute
@@ -920,6 +946,13 @@ declare module '@tanstack/react-router' {
       path: '/api/uid-counter'
       fullPath: '/api/uid-counter'
       preLoaderRoute: typeof ApiUidCounterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/leave-report': {
+      id: '/api/leave-report'
+      path: '/api/leave-report'
+      fullPath: '/api/leave-report'
+      preLoaderRoute: typeof ApiLeaveReportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/leaderboard': {
@@ -1237,6 +1270,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminLogsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/admin/leave-reports': {
+      id: '/_authenticated/admin/leave-reports'
+      path: '/admin/leave-reports'
+      fullPath: '/admin/leave-reports'
+      preLoaderRoute: typeof AuthenticatedAdminLeaveReportsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/admin/leaderboard': {
       id: '/_authenticated/admin/leaderboard'
       path: '/admin/leaderboard'
@@ -1382,6 +1422,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAdminCoinSettingsRoute: typeof AuthenticatedAdminCoinSettingsRoute
   AuthenticatedAdminImportsRoute: typeof AuthenticatedAdminImportsRoute
   AuthenticatedAdminLeaderboardRoute: typeof AuthenticatedAdminLeaderboardRoute
+  AuthenticatedAdminLeaveReportsRoute: typeof AuthenticatedAdminLeaveReportsRoute
   AuthenticatedAdminLogsRoute: typeof AuthenticatedAdminLogsRoute
   AuthenticatedAdminManageRoute: typeof AuthenticatedAdminManageRoute
   AuthenticatedAdminRewardsRoute: typeof AuthenticatedAdminRewardsRoute
@@ -1420,6 +1461,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAdminCoinSettingsRoute: AuthenticatedAdminCoinSettingsRoute,
   AuthenticatedAdminImportsRoute: AuthenticatedAdminImportsRoute,
   AuthenticatedAdminLeaderboardRoute: AuthenticatedAdminLeaderboardRoute,
+  AuthenticatedAdminLeaveReportsRoute: AuthenticatedAdminLeaveReportsRoute,
   AuthenticatedAdminLogsRoute: AuthenticatedAdminLogsRoute,
   AuthenticatedAdminManageRoute: AuthenticatedAdminManageRoute,
   AuthenticatedAdminRewardsRoute: AuthenticatedAdminRewardsRoute,
@@ -1441,6 +1483,7 @@ const rootRouteChildren: RootRouteChildren = {
   PendingRoute: PendingRoute,
   RegisterRoute: RegisterRoute,
   ApiLeaderboardRoute: ApiLeaderboardRoute,
+  ApiLeaveReportRoute: ApiLeaveReportRoute,
   ApiUidCounterRoute: ApiUidCounterRoute,
   ApiPublicAdvanceRequestRoute: ApiPublicAdvanceRequestRoute,
   ApiPublicAppIconRoute: ApiPublicAppIconRoute,

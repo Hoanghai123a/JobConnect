@@ -119,6 +119,8 @@ xóa collection thủ công vì sẽ mất toàn bộ tab, trạng thái và cô
 
 Collection `attendance` bổ sung field select `attendance_type` với các giá trị `work`, `off`, `paid_leave`; đặt mặc định `work` và không bắt buộc để tương thích bản ghi cũ. Không thay đổi rule hiện tại.
 
+Collection `employment_histories` bổ sung field date tùy chọn `leave_reported_at` để ghi thời gian user gửi thông báo nghỉ việc. Migration sẽ tạo index `idx_emphist_leave_reported` trên `(leave_reported_at, leave_date)`. API `/api/leave-report` dùng Batch API để cập nhật ngày nghỉ, các dòng chấm công còn lại trong tháng và `staff_action_logs` một cách nhất quán.
+
 - Không cần thêm collection hoặc field mới. Trang `/staff/hour-stats` đọc trực tiếp `check_attendance_items`, `check_salary_items` và `employment_histories`.
 - `check_attendance_items` và `check_salary_items` cần giữ `listRule` / `viewRule` cho `admin`, `staff` và chính NLĐ theo luồng check công/lương hiện có.
 - Staff chỉ được hiển thị dữ liệu có `employment_histories.recruiter_staff = @request.auth.id`; ứng dụng kiểm tra phạm vi này trước khi tổng hợp và hiển thị.

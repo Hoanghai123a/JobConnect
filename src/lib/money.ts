@@ -1,11 +1,18 @@
-export function parseMoneyInput(value: string | number | null | undefined) {
-  if (typeof value === "number") return Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
-  const digits = String(value ?? "").replace(/[^\d]/g, "");
-  return digits ? Number(digits) : 0;
+export function parseMoneyInput(value: string | number | null | undefined, allowNegative = false) {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return 0;
+    const rounded = Math.round(value);
+    return allowNegative ? rounded : Math.max(0, rounded);
+  }
+  const raw = String(value ?? "").trim();
+  const digits = raw.replace(/[^\d]/g, "");
+  if (!digits) return 0;
+  const amount = Number(digits);
+  return allowNegative && raw.startsWith("-") ? -amount : amount;
 }
 
-export function formatMoneyInput(value: string | number | null | undefined) {
-  const parsed = parseMoneyInput(value);
+export function formatMoneyInput(value: string | number | null | undefined, allowNegative = false) {
+  const parsed = parseMoneyInput(value, allowNegative);
   return parsed ? parsed.toLocaleString("vi-VN") : "";
 }
 

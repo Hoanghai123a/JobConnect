@@ -9,6 +9,7 @@ import {
   Upload,
   Users,
   Gift,
+  LogOut,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { MobileSection } from "@/components/layout/MobileSection";
@@ -91,6 +92,13 @@ function AdminManagePage() {
             label="Nhật ký"
             description="Theo dõi thao tác"
             icon={FileInput}
+          />
+          <FeatureTile
+            to="/admin/leave-reports"
+            label="Báo nghỉ việc"
+            description="Danh sách user báo nghỉ"
+            icon={LogOut}
+            variant="accent"
           />
         </div>
       </MobileSection>

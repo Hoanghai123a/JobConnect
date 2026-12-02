@@ -289,16 +289,16 @@ function NotebookPage() {
     setFCategory(entry.category || "");
     setFWorker(entry.worker || "");
     setFOtherPerson(entry.other_person || "");
-    setFAmount(entry.amount ? formatMoneyInput(entry.amount) : "");
+    setFAmount(entry.amount ? formatMoneyInput(entry.amount, true) : "");
     setFNote(entry.note || "");
     setShowForm(true);
   };
 
   const submitEntry = async (e: React.FormEvent) => {
     e.preventDefault();
-    const amount = parseMoneyInput(fAmount);
+    const amount = parseMoneyInput(fAmount, true);
     const hasData =
-      fDate || fCategory || fWorker || fOtherPerson.trim() || amount > 0 || fNote.trim();
+      fDate || fCategory || fWorker || fOtherPerson.trim() || amount !== 0 || fNote.trim();
     if (!hasData) {
       toast.error("Cần nhập ít nhất 1 thông tin");
       return;
@@ -693,8 +693,8 @@ function NotebookPage() {
               <Label className="text-xs">Số tiền</Label>
               <Input
                 value={fAmount}
-                onChange={(e) => setFAmount(formatMoneyInput(e.target.value))}
-                inputMode="numeric"
+                onChange={(e) => setFAmount(formatMoneyInput(e.target.value, true))}
+                inputMode="decimal"
                 placeholder="0"
               />
             </div>
@@ -848,7 +848,7 @@ function EntryCard({
             )}
           </div>
         </div>
-        {entry.amount > 0 && (
+        {entry.amount !== 0 && (
           <div className="shrink-0 text-sm font-semibold text-primary">
             {entry.amount.toLocaleString("vi-VN")}đ
           </div>

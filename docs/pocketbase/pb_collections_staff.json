@@ -501,6 +501,17 @@
       },
       {
         "hidden": false,
+        "id": "date_emphist_leave_reported",
+        "max": "",
+        "min": "",
+        "name": "leave_reported_at",
+        "presentable": false,
+        "required": false,
+        "system": false,
+        "type": "date"
+      },
+      {
+        "hidden": false,
         "id": "select_emphist_status",
         "maxSelect": 1,
         "name": "status",
@@ -552,6 +563,7 @@
       "CREATE INDEX `idx_emphist_join_date` ON `employment_histories` (`join_date`)",
       "CREATE INDEX `idx_emphist_lookup_join` ON `employment_histories` (`factory`, `employee_code`, `join_date` DESC, `created` DESC)",
       "CREATE INDEX `idx_emphist_user_latest` ON `employment_histories` (`user`, `join_date` DESC, `created` DESC)",
+      "CREATE INDEX `idx_emphist_leave_reported` ON `employment_histories` (`leave_reported_at`, `leave_date`)",
       "CREATE UNIQUE INDEX `idx_emphist_one_active` ON `employment_histories` (`user`) WHERE `status` = 'working'",
       "CREATE INDEX `idx_emphist_recruiter_partner` ON `employment_histories` (`recruiter_partner`)"
     ]

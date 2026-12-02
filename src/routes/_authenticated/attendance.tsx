@@ -42,10 +42,15 @@ import {
 import { exportToExcel, formatDateOnly } from "@/lib/excel";
 import {
   fetchEmploymentHistories,
-  findActiveEmploymentByUser,
   getEmploymentHistoryAtDate,
   type EmploymentHistoryRecord,
 } from "@/lib/employment";
+import {
+  fetchCurrentEmployment,
+  hasLeaveReport,
+  submitLeaveReport,
+  type LeaveReportHistory,
+} from "@/lib/leave-report";
 import { toast } from "@/lib/toast";
 import {
   DEFAULT_LOCAL_ATTENDANCE_PROFILE,
@@ -74,6 +79,7 @@ import {
   Save,
   AlertTriangle,
   LogIn,
+  LogOut,
   CircleDollarSign,
   TrendingDown,
 } from "lucide-react";
@@ -339,8 +345,7 @@ function AdminAttendance() {
                 {user.full_name || user.username}
               </div>
               <div className="mt-0.5 text-[11px] text-muted-foreground">
-                {user.full_name || user.username || "—"} ·{" "}
-                {user.phone || "—"}
+                {user.full_name || user.username || "—"} · {user.phone || "—"}
               </div>
               <div className="mt-1 flex flex-wrap gap-1">
                 <span className="chip chip-info">{rs.length} ngày</span>
@@ -456,7 +461,7 @@ function AuthenticatedUserAttendance() {
   const [rows, setRows] = useState<(AttendanceRow & { id: string })[]>([]);
   const [loading, setLoading] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [currentEmployment, setCurrentEmployment] = useState<EmploymentHistoryRecord | null>(null);
+  const [currentEmployment, setCurrentEmployment] = useState<LeaveReportHistory | null>(null);
 
   const [date, setDate] = useState(todayStr());
   const [shift, setShift] = useState<Shift>("day");
@@ -465,6 +470,10 @@ function AuthenticatedUserAttendance() {
   const [hcHours, setHcHours] = useState<number>(() => readLastHours().hc_hours);
   const [otHours, setOtHours] = useState<number>(() => readLastHours().ot_hours);
   const [entryOpen, setEntryOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaveDate, setLeaveDate] = useState(todayStr());
+  const [leaveConfirmed, setLeaveConfirmed] = useState(false);
+  const [leaveSubmitting, setLeaveSubmitting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [moneyLostToast, setMoneyLostToast] = useState<{ show: boolean; amount: number }>({
     show: false,
@@ -478,7 +487,7 @@ function AuthenticatedUserAttendance() {
       return;
     }
     let alive = true;
-    findActiveEmploymentByUser(user.id)
+    fetchCurrentEmployment(user.id)
       .then((history) => alive && setCurrentEmployment(history))
       .catch(() => alive && setCurrentEmployment(null));
     return () => {
@@ -729,6 +738,28 @@ function AuthenticatedUserAttendance() {
 
   const selectedRow = rows.find((r) => r.date === date);
 
+  const openLeaveReport = () => {
+    setLeaveDate(todayStr());
+    setLeaveConfirmed(false);
+    setLeaveOpen(true);
+  };
+
+  const submitLeave = async () => {
+    if (!currentEmployment || !leaveConfirmed || leaveSubmitting) return;
+    setLeaveSubmitting(true);
+    try {
+      const result = await submitLeaveReport(leaveDate);
+      setCurrentEmployment(result.history);
+      setLeaveOpen(false);
+      await fetchMonth();
+      toast.success("Đã gửi thông báo nghỉ việc cho Admin");
+    } catch (error) {
+      toast.error(error);
+    } finally {
+      setLeaveSubmitting(false);
+    }
+  };
+
   return (
     <PageContainer
       title="Tự chấm công"
@@ -768,6 +799,27 @@ function AuthenticatedUserAttendance() {
                 ))}
                 <RateCell label="LCB" hours={user?.lcb || 0} suffix="₫" className="col-span-2" />
               </div>
+            </Card>
+            <Card className="space-y-3 border-amber-200 bg-amber-50/70 p-4">
+              <div className="flex items-start gap-3">
+                <LogOut className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-amber-950">Báo nghỉ việc</div>
+                  <p className="mt-1 text-xs leading-5 text-amber-900/80">
+                    Thông báo ngày chính thức nghỉ hẳn tại nhà máy hiện tại cho Admin.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full border-amber-300 bg-white text-amber-950 hover:bg-amber-100"
+                onClick={openLeaveReport}
+                disabled={!currentEmployment || hasLeaveReport(currentEmployment)}
+              >
+                <LogOut className="h-4 w-4" />
+                {currentEmployment?.leave_reported_at ? "Đã báo nghỉ việc" : "Báo nghỉ việc"}
+              </Button>
             </Card>
           </aside>
 
@@ -818,7 +870,7 @@ function AuthenticatedUserAttendance() {
                 {(
                   [
                     ["work", "Làm việc"],
-                    ["off", "Nghỉ KL"],
+                    ["off", "Nghỉ"],
                     ["paid_leave", "Nghỉ phép"],
                   ] as const
                 ).map(([value, label]) => (
@@ -916,6 +968,56 @@ function AuthenticatedUserAttendance() {
               </Button>
             </div>
           </form>
+        </ResponsiveOverlay>
+
+        <ResponsiveOverlay
+          open={leaveOpen}
+          onOpenChange={setLeaveOpen}
+          title="Báo nghỉ việc"
+          description="Thông báo này sẽ được gửi đến Admin và cập nhật lịch chấm công của bạn."
+          footer={
+            <div className="flex w-full gap-2 sm:justify-end">
+              <Button type="button" variant="outline" onClick={() => setLeaveOpen(false)}>
+                Hủy
+              </Button>
+              <Button
+                type="button"
+                disabled={!leaveConfirmed || leaveSubmitting}
+                onClick={submitLeave}
+              >
+                <LogOut className="h-4 w-4" />
+                {leaveSubmitting ? "Đang gửi..." : "Xác nhận báo nghỉ"}
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Ngày chính thức nghỉ việc</Label>
+              <DateInput
+                value={leaveDate}
+                onChange={setLeaveDate}
+                min={currentEmployment?.join_date?.slice(0, 10)}
+              />
+            </div>
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+              Tôi xác nhận đã nghỉ hẳn tại nhà máy hiện tại và không còn đi làm nữa. Từ ngày đã chọn
+              đến hết tháng, lịch chấm công sẽ được ghi nhận là nghỉ.
+            </div>
+            <label className="flex items-start gap-3 rounded-xl border p-3">
+              <Checkbox
+                checked={leaveConfirmed}
+                onCheckedChange={(checked) => setLeaveConfirmed(checked === true)}
+                className="mt-1"
+              />
+              <span className="text-sm leading-5">Tôi xác nhận thông tin trên là đúng.</span>
+            </label>
+            {currentEmployment?.expand?.factory?.name && (
+              <div className="text-xs text-muted-foreground">
+                Nhà máy hiện tại: {currentEmployment.expand.factory.name}
+              </div>
+            )}
+          </div>
         </ResponsiveOverlay>
 
         <AttendanceSettingsDialog
@@ -1207,7 +1309,7 @@ function LocalAttendance() {
               {(
                 [
                   ["work", "Làm việc"],
-                  ["off", "Nghỉ KL"],
+                  ["off", "Nghỉ"],
                   ["paid_leave", "Nghỉ phép"],
                 ] as const
               ).map(([value, label]) => (
@@ -1274,12 +1376,7 @@ function LocalAttendance() {
               </Button>
             )}
             {date > todayStr() ? (
-              <Button
-                type="button"
-                variant="secondary"
-                className="flex-1"
-                onClick={saveDraft}
-              >
+              <Button type="button" variant="secondary" className="flex-1" onClick={saveDraft}>
                 <Plus className="h-4 w-4" /> Lưu tạm (xem thử)
               </Button>
             ) : (
