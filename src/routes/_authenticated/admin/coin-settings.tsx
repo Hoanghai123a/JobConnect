@@ -360,6 +360,7 @@ function CoinSettingsPage() {
             await pb.collection("coin_settings").update(existing.id, {
               coin_amount: value,
               description: setting.description,
+              category: setting.category,
               active: true,
             });
           } else {

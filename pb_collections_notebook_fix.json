@@ -136,7 +136,7 @@
         "hidden": false,
         "id": "num_amount_notebook_entries",
         "max": null,
-        "min": 0,
+        "min": null,
         "name": "amount",
         "onlyInt": false,
         "presentable": false,

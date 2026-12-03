@@ -154,7 +154,7 @@
         "hidden": false,
         "id": "number_nbentries_amount",
         "max": null,
-        "min": 0,
+        "min": null,
         "name": "amount",
         "onlyInt": true,
         "presentable": false,

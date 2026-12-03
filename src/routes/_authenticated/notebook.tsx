@@ -693,7 +693,9 @@ function NotebookPage() {
               <Label className="text-xs">Số tiền</Label>
               <Input
                 value={fAmount}
-                onChange={(e) => setFAmount(formatMoneyInput(e.target.value, true))}
+                onChange={(e) =>
+                  setFAmount(e.target.value === "-" ? "-" : formatMoneyInput(e.target.value, true))
+                }
                 inputMode="decimal"
                 placeholder="0"
               />
