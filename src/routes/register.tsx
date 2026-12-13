@@ -1,7 +1,6 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { pb, type UserRecord } from "@/lib/pocketbase";
-import { generateUid } from "@/lib/uid";
 import { findUserByUsernameInsensitive, normalizeAccountUsername } from "@/lib/account-identity";
 import { hasLocalDataToSync } from "@/lib/local-sync";
 import { LocalSyncDialog } from "@/components/attendance/LocalSyncDialog";
@@ -118,11 +117,9 @@ function RegisterPage() {
       }
 
       const requireApproval = await fetchRequireApproval();
-      const uid = await generateUid();
 
       const newUser = await pb.collection("users").create({
         username,
-        uid,
         emailVisibility: false,
         password: form.password,
         passwordConfirm: form.passwordConfirm,

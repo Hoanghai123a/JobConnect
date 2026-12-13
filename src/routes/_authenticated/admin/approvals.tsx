@@ -2,7 +2,6 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { pb, type UserRecord } from "@/lib/pocketbase";
 import { isUserApproved } from "@/lib/user-approval";
-import { assignUidIfMissing } from "@/lib/uid";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusChip, toneBorder } from "@/components/ui/status-chip";
@@ -61,11 +60,6 @@ function ApprovalsPage() {
       if (approve) {
         const after = { approvalStatus: "approved", approved: "true", status: "active" };
         await pb.collection("users").update(id, after);
-        try {
-          await assignUidIfMissing(id);
-        } catch {
-          // UID assignment failed, but approval succeeded
-        }
       } else {
         await pb.collection("users").delete(id);
       }

@@ -38,8 +38,6 @@ import {
   buildUserIdentityMaps,
   normalizeAccountUsername,
 } from "@/lib/account-identity";
-import { generateUid } from "@/lib/uid";
-import { allocateUserUids } from "@/lib/uid-counter";
 import { resolveBankName } from "@/lib/vn-banks";
 import { getUserErrorMessage } from "@/lib/toast";
 
@@ -800,7 +798,7 @@ function AdminImportsPage() {
         }
 
         try {
-          const uid = await generateUid(manualUid || undefined);
+          const uid = manualUid;
           await pb.collection("users").create({
             full_name: fullName,
             phone,

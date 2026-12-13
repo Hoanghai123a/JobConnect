@@ -3,7 +3,6 @@ import * as XLSX from "xlsx";
 import { accountIdentityKey, normalizeAccountUsername } from "./account-identity";
 import { normalizeDate } from "./date-utils";
 import { deriveEmploymentStatus, type EmploymentStatus } from "./employment";
-import { allocateUserUids } from "./uid-counter";
 import { exportToExcel } from "./excel";
 import { fetchFactories, type FactoryRecord } from "./factories";
 import { fetchMainHouses, type MainHouseRecord } from "./main-houses";
@@ -1031,19 +1030,6 @@ export async function prepareBulkWorkerImport(file: File): Promise<PreparedBulkW
         historyRows: [makeFallbackHistoryRow(item.raw, item.rowNumber)],
       });
     }
-  }
-
-  if (preparedWorkers.length) {
-    const userUids = await allocateUserUids(preparedWorkers.length);
-    preparedWorkers.forEach((worker, workerIndex) => {
-      worker.uid = userUids[workerIndex];
-      worker.userPayload.uid = worker.uid;
-      // Employment history UIDs không còn sử dụng
-      worker.histories.forEach((history) => {
-        history.uid = ""; // Để trống, không cấp UID cho history
-        history.payload.uid = history.uid;
-      });
-    });
   }
 
   return { totalWorkers: rawWorkerRows.length, workers: preparedWorkers, errors };

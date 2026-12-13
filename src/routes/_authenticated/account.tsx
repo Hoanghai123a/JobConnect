@@ -1,9 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { isProfileComplete } from "@/lib/profile";
 import { useDebouncedSearch } from "@/hooks/use-debounced-search";
 import { pb, type Role, type UserRecord, dataUrlToFile, fileUrl } from "@/lib/pocketbase";
-import { generateUid } from "@/lib/uid";
 import { hasLocalDataToSync, countLocalAttendanceRows } from "@/lib/local-sync";
 import { LocalSyncDialog } from "@/components/attendance/LocalSyncDialog";
 import {
@@ -272,7 +272,6 @@ function UserProfileForm() {
 
   useEffect(() => {
     if (!isAdmin && user && showIncomplete) {
-      const { isProfileComplete } = require("@/lib/profile");
       const profileComplete = isProfileComplete(user);
 
       if (profileComplete) {
@@ -945,7 +944,7 @@ function AdminUsersPanel() {
         toast.error("Mã tài khoản đã tồn tại");
         return;
       }
-      const uid = await generateUid(manualUid || undefined);
+      const uid = manualUid;
       await pb.collection("users").create({
         full_name,
         phone,
@@ -1076,7 +1075,7 @@ function AdminUsersPanel() {
           continue;
         }
         try {
-          const uid = await generateUid(manualUid || undefined);
+          const uid = manualUid;
           await pb.collection("users").create({
             full_name,
             phone,
@@ -1675,7 +1674,7 @@ function AdminUsersPanel() {
               label="Mã tài khoản"
               value={newUser.uid}
               onChange={(v) => setNewUser({ ...newUser, uid: v })}
-              placeholder="Để trống để tự sinh"
+              placeholder="Không bắt buộc; không tự sinh mã"
             />
           </div>
           <DialogFooter>
@@ -2269,10 +2268,8 @@ function StaffManagementCard() {
         }
 
         try {
-          const uid = await generateUid();
           const newUser = await pb.collection("users").create({
             username,
-            uid,
             full_name: fullName,
             phone: phone || undefined,
             date_of_birth: dob || undefined,
@@ -2371,11 +2368,9 @@ function StaffManagementCard() {
     }
 
     const password = form.password.trim() || STAFF_DEFAULT_PASSWORD;
-    const uid = await generateUid();
 
     const newUser = await pb.collection("users").create({
       username,
-      uid,
       full_name: form.full_name.trim(),
       phone: form.phone.trim() || undefined,
       date_of_birth: form.date_of_birth || undefined,
@@ -2396,7 +2391,7 @@ function StaffManagementCard() {
       targetCollection: "users",
       targetRecord: newUser.id,
       action: "create",
-      after: { username, full_name: form.full_name.trim(), role: "staff", uid },
+      after: { username, full_name: form.full_name.trim(), role: "staff" },
       note: "Admin tạo tài khoản staff trực tiếp",
     });
 
