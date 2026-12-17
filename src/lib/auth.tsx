@@ -301,6 +301,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (pb.authStore.isValid) {
       await refreshAuthOnce();
+      setUser((pb.authStore.record as UserRecord | null) ?? null);
     }
   }, []);
 

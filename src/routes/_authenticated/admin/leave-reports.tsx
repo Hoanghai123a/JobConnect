@@ -38,14 +38,15 @@ function LeaveReportsPage() {
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    pb.collection("employment_histories")
-      .getFullList<LeaveReportRow>({
+    Promise.all(["attendance_periods", "leave_reports"].map((collection) =>
+      pb.collection(collection).getFullList<LeaveReportRow>({
+        expand: "user",
         filter: 'leave_reported_at != ""',
         sort: "-leave_date,-leave_reported_at",
-        expand: "user,factory",
-      })
-      .then((items) => {
-        if (alive) setRows(sortLeaveReports(items));
+      }),
+    ))
+      .then((groups) => {
+        if (alive) setRows(sortLeaveReports(groups.flat()));
       })
       .catch((error) => {
         if (alive) toast.error(error);
@@ -63,13 +64,12 @@ function LeaveReportsPage() {
     if (!query) return rows;
     return rows.filter((row) => {
       const user = row.expand?.user;
-      const factory = row.expand?.factory;
       return [
         user?.full_name,
         user?.username,
         user?.phone,
         row.employee_code,
-        factory?.name,
+        row.company,
         row.leave_date,
       ]
         .filter(Boolean)
@@ -82,7 +82,7 @@ function LeaveReportsPage() {
       "Họ tên": row.expand?.user?.full_name || row.expand?.user?.username || "",
       "Số điện thoại": row.expand?.user?.phone || "",
       "Mã nhân viên": row.employee_code || row.expand?.user?.employee_code || "",
-      "Nhà máy": row.expand?.factory?.name || "",
+      "Nhà máy": row.company || "",
       "Ngày nghỉ chính thức": row.leave_date ? formatDateOnly(row.leave_date) : "",
       "Thời gian thông báo": formatDateTime(row.leave_reported_at),
       "Trạng thái":
@@ -138,7 +138,6 @@ function LeaveReportsPage() {
         <div className="space-y-2">
           {filtered.map((row) => {
             const user = row.expand?.user;
-            const factory = row.expand?.factory;
             const future = Boolean(row.leave_date && row.leave_date.slice(0, 10) > todayDateKey());
             return (
               <div key={row.id} className="list-card space-y-2">
@@ -148,7 +147,7 @@ function LeaveReportsPage() {
                       {user?.full_name || user?.username || "Chưa có tên"}
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
-                      SĐT: {user?.phone || "—"} · {factory?.name || "Chưa rõ nhà máy"}
+                      SĐT: {user?.phone || "—"} · {row.company || "Chưa rõ nhà máy"}
                     </div>
                   </div>
                   <StatusChip tone={future ? "warning" : "danger"}>

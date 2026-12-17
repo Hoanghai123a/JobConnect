@@ -54,6 +54,7 @@ export async function syncProfileToUser(
     chuyen_can: profile.chuyen_can || 0,
     doi_song: profile.doi_song || 0,
     tham_nien: profile.tham_nien || 0,
+    employee_code: profile.employee_code || "",
   });
 }
 
@@ -75,6 +76,11 @@ export async function syncAttendanceRows(
   if (rows.length === 0) return result;
 
   try {
+    const periods = await pb.collection("attendance_periods").getFullList({
+      filter: pb.filter('user = {:user} && leave_date = ""', { user: userId }),
+    });
+    const active = periods[0];
+    if (!active) throw new Error("Hãy mở bảng chấm công nhà máy trước khi đồng bộ.");
     // Fetch existing dates từ server
     const existingRecords = await pb.collection("attendance").getFullList<{
       date: string;
@@ -82,10 +88,10 @@ export async function syncAttendanceRows(
       filter: `user="${userId}"`,
       fields: "date",
     });
-    const existingDates = new Set(existingRecords.map((r) => r.date));
+    const existingDates = new Set(existingRecords.map((r) => r.date.slice(0, 10)));
 
     // Filter out duplicates
-    const newRows = rows.filter((row) => !existingDates.has(row.date));
+    const newRows = rows.filter((row) => !existingDates.has(row.date.slice(0, 10)));
     result.skipped = rows.length - newRows.length;
 
     if (newRows.length === 0) {
@@ -105,6 +111,8 @@ export async function syncAttendanceRows(
         batch.map((row) =>
           pb.collection("attendance").create({
             user: userId,
+            period: active.id,
+            company: active.company,
             date: row.date,
             shift: row.shift,
             is_holiday: row.is_holiday,

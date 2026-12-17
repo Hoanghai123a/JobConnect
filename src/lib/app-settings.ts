@@ -16,6 +16,7 @@ export interface AppSettings {
   advance_reporting_enabled?: boolean;
   advance_blocked_users?: string[]; // Danh sách user IDs bị chặn báo ứng
   staff_employment_factory_scope?: "assigned" | "all";
+  global_past_attendance_days?: number | null;
   logo?: string;
   updated?: string;
   install_guide_images?: string[];
@@ -36,6 +37,7 @@ const DEFAULTS: AppSettings = {
   advance_reporting_enabled: true,
   advance_blocked_users: [],
   staff_employment_factory_scope: "assigned",
+  global_past_attendance_days: null,
   install_guide_images: [],
 };
 

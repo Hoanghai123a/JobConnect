@@ -83,6 +83,7 @@ function RankingRow({ entry, currentUserId }: { entry: LeaderboardEntry; current
       <div className="col-start-2 col-span-2 row-start-2 min-w-0 text-xs text-muted-foreground sm:col-start-3 sm:col-span-1 sm:row-start-2">
         <div className="break-words [overflow-wrap:anywhere]">Mã NV: {entry.employeeCode || "Chưa có mã NV"}</div>
         <div className="mt-0.5 break-words [overflow-wrap:anywhere]">Nhà máy: {entry.factoryName || "Chưa có nhà máy"}</div>
+        <div className="mt-0.5 break-words [overflow-wrap:anywhere]">Công ty: {entry.company || "Chưa có công ty"}</div>
       </div>
 
       <div className="col-start-2 col-span-2 row-start-3 flex min-w-0 items-center justify-between gap-2 border-t border-current/10 pt-2 sm:col-start-4 sm:col-span-1 sm:row-start-1 sm:row-span-2 sm:flex-col sm:items-end sm:justify-center sm:gap-0 sm:border-0 sm:pt-0">

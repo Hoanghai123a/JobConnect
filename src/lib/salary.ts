@@ -3,6 +3,7 @@
 export type Shift = "day" | "night";
 export type AttendanceType = "work" | "off" | "paid_leave";
 export interface AttendanceRow {
+  company?: string;
   date: string; // yyyy-mm-dd
   shift: Shift;
   is_holiday: boolean;

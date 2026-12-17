@@ -10,6 +10,7 @@ interface StaffHoursRecord {
   employee_code?: string;
   full_name?: string;
   factory_name?: string;
+  company?: string;
   hc_hours: number;
   tc_hours: number;
   total_hours: number;
@@ -24,6 +25,7 @@ interface AdminStaffHoursRecord {
   employee_code?: string;
   full_name?: string;
   factory_name?: string;
+  company?: string;
   hc_hours?: number;
   tc_hours?: number;
   total_hours?: number;
@@ -94,7 +96,8 @@ function mapEntry(record: StaffHoursRecord) {
     userId: record.user,
     fullName: record.full_name || user?.full_name || user?.username || "Chưa xác định",
     employeeCode: record.employee_code || user?.employee_code || "",
-    factoryName: record.factory_name || "",
+    factoryName: record.factory_name || user?.company || "",
+    company: record.company || user?.company || "",
     avatar: user?.avatar,
     avatarRecord: user
       ? { id: user.id, collectionId: user.collectionId, collectionName: user.collectionName }
@@ -168,6 +171,7 @@ async function selfCheckinRecords(month: string, token: string): Promise<StaffHo
       user: row.user,
       month,
       employee_code: user.employee_code || "",
+      company: user.company || "",
       hc_hours: 0,
       tc_hours: 0,
       total_hours: 0,

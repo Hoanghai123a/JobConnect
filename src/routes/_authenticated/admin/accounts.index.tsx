@@ -57,6 +57,7 @@ function AdminAccountsPage() {
     full_name: "",
     cccd: "",
     phone: "",
+    past_attendance_days: "",
   });
   const [saving, setSaving] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -100,6 +101,8 @@ function AdminAccountsPage() {
       full_name: user.full_name || "",
       cccd: user.cccd || "",
       phone: user.phone || "",
+      past_attendance_days:
+        user.past_attendance_days == null ? "" : String(user.past_attendance_days),
     });
   };
 
@@ -124,15 +127,29 @@ function AdminAccountsPage() {
       full_name: profileForm.full_name.trim(),
       cccd: profileForm.cccd.trim(),
       phone: profileForm.phone.trim(),
+      past_attendance_days:
+        profileForm.past_attendance_days.trim() === ""
+          ? null
+          : Math.max(0, Math.floor(Number(profileForm.past_attendance_days))),
     };
     if (!payload.full_name) {
       toast.warning("Vui lòng nhập họ tên");
+      return;
+    }
+    if (
+      profileForm.past_attendance_days.trim() !== "" &&
+      (!Number.isFinite(Number(profileForm.past_attendance_days)) ||
+        !Number.isInteger(Number(profileForm.past_attendance_days)) ||
+        Number(profileForm.past_attendance_days) < 0)
+    ) {
+      toast.warning("Số ngày chấm công cũ phải là số nguyên không âm");
       return;
     }
     const before = {
       full_name: detailUser.full_name || "",
       cccd: detailUser.cccd || "",
       phone: detailUser.phone || "",
+      past_attendance_days: detailUser.past_attendance_days ?? null,
     };
     setSavingProfile(true);
     try {
@@ -269,6 +286,24 @@ function AdminAccountsPage() {
                       placeholder="Nhập họ tên"
                       className="rounded-xl"
                     />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label className="text-xs">Số ngày được phép chấm công cũ</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step={1}
+                      inputMode="numeric"
+                      value={profileForm.past_attendance_days}
+                      onChange={(e) =>
+                        setProfileForm((c) => ({ ...c, past_attendance_days: e.target.value }))
+                      }
+                      placeholder="Để trống = không giới hạn"
+                      className="rounded-xl"
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Ví dụ nhập 3 thì chỉ chấm được hôm nay và 3 ngày trước.
+                    </p>
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs">CCCD</Label>

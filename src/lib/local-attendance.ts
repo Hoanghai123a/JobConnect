@@ -5,6 +5,8 @@ const STORAGE_VERSION = 1;
 
 export interface LocalAttendanceProfile {
   display_name: string;
+  employee_code: string;
+  company: string;
   attendance_cutoff_day: number;
   lcb: number;
   chuyen_can: number;
@@ -22,6 +24,8 @@ export interface LocalAttendanceState {
 
 export const DEFAULT_LOCAL_ATTENDANCE_PROFILE: LocalAttendanceProfile = {
   display_name: "",
+  employee_code: "",
+  company: "",
   attendance_cutoff_day: 0,
   lcb: 0,
   chuyen_can: 0,
@@ -64,6 +68,8 @@ function normalizeProfile(value: unknown): LocalAttendanceProfile | null {
   };
   return {
     display_name,
+    employee_code: typeof source.employee_code === "string" ? source.employee_code.trim() : "",
+    company: typeof source.company === "string" ? source.company.trim() : "",
     attendance_cutoff_day: Math.min(
       31,
       Math.max(

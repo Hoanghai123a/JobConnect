@@ -133,6 +133,10 @@ function CompanyTab() {
       advance_limit: settings.advance_limit || 0,
       advance_rules: settings.advance_rules || "",
       staff_employment_factory_scope: settings.staff_employment_factory_scope || "assigned",
+      global_past_attendance_days:
+        settings.global_past_attendance_days == null
+          ? ""
+          : String(settings.global_past_attendance_days),
     });
     setLogoPreview(logoUrl);
   }, [logoUrl, settings]);
@@ -167,6 +171,17 @@ function CompanyTab() {
       // Lưu các trường text
       for (const [key, value] of Object.entries(form)) {
         if (key === "install_guide_images") continue;
+
+        if (key === "global_past_attendance_days") {
+          const textValue = String(value ?? "").trim();
+          if (textValue && (!/^\d+$/.test(textValue) || !Number.isSafeInteger(Number(textValue)))) {
+            toast.error("Số ngày chấm công cũ phải là số nguyên không âm");
+            setSaving(false);
+            return;
+          }
+          savePromises.push(saveAppSetting(key, textValue ? Number(textValue) : ""));
+          continue;
+        }
 
         if (key === "advance_limit") {
           const parsed = parseMoneyInput(value as string);
@@ -269,6 +284,23 @@ function CompanyTab() {
       </div>
 
       <AdvanceBlockedUsersSection />
+
+      <div className="space-y-1">
+        <Label className="text-xs">Số ngày được phép chấm công cũ cho toàn bộ người lao động</Label>
+        <Input
+          className="mt-1 rounded-xl"
+          type="number"
+          min={0}
+          step={1}
+          inputMode="numeric"
+          value={form.global_past_attendance_days ?? ""}
+          onChange={(e) => setForm({ ...form, global_past_attendance_days: e.target.value })}
+          placeholder="Để trống = không giới hạn"
+        />
+        <p className="text-[11px] text-muted-foreground">
+          Áp dụng đồng nhất cho mọi người lao động. Ví dụ nhập 3 thì chỉ chấm được hôm nay và 3 ngày trước.
+        </p>
+      </div>
 
       <div>
         <Label className="text-xs">Giới thiệu</Label>

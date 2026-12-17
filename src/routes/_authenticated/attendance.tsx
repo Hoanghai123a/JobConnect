@@ -1,7 +1,10 @@
+import { fetchAttendancePeriods, type AttendancePeriod } from "@/lib/attendance-periods";
+import { AttendancePeriodPicker } from "@/components/attendance/AttendancePeriodPicker";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { pb } from "@/lib/pocketbase";
 import { useAuth } from "@/lib/auth";
+import { useAppSettings } from "@/lib/app-settings";
 import { useDebouncedSearch } from "@/hooks/use-debounced-search";
 import { AppHeader } from "@/components/layout/BottomNav";
 import { PageContainer } from "@/components/layout/PageContainer";
@@ -11,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -46,8 +50,6 @@ import {
   type EmploymentHistoryRecord,
 } from "@/lib/employment";
 import {
-  fetchCurrentEmployment,
-  hasLeaveReport,
   submitLeaveReport,
   type LeaveReportHistory,
 } from "@/lib/leave-report";
@@ -84,6 +86,7 @@ import {
   TrendingDown,
 } from "lucide-react";
 import { MoneyLostToast } from "@/components/ui/money-lost-toast";
+import { fetchFactories, type FactoryRecord } from "@/lib/factories";
 
 export const Route = createFileRoute("/_authenticated/attendance")({
   component: AttendancePage,
@@ -98,6 +101,12 @@ function pad(n: number) {
 function todayStr() {
   const d = new Date();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function calendarDaysBeforeToday(date: string, today = todayStr()) {
+  const selected = new Date(`${date}T00:00:00`);
+  const current = new Date(`${today}T00:00:00`);
+  return Math.max(0, Math.round((current.getTime() - selected.getTime()) / 86_400_000));
 }
 
 function getAttendanceTypeLabel(type?: AttendanceType) {
@@ -127,7 +136,9 @@ interface RowWithUser {
   hc_hours: number;
   ot_hours: number;
   attendance_type?: AttendanceType;
-  expand?: { user?: any };
+  period?: string;
+  company?: string;
+  expand?: { user?: any; period?: AttendancePeriod };
 }
 
 function AdminAttendance() {
@@ -154,7 +165,7 @@ function AdminAttendance() {
         pb.collection("attendance").getList(1, 500, {
           filter: `date>="${first}" && date<"${last}"`,
           sort: "date",
-          expand: "user",
+          expand: "user,period",
         }),
         fetchEmploymentHistories(),
       ]);
@@ -163,12 +174,14 @@ function AdminAttendance() {
         res.items.map((r: any) => ({
           id: r.id,
           user: r.user,
+          period: r.period || "",
           date: (r.date as string).substring(0, 10),
           shift: r.shift,
           is_holiday: !!r.is_holiday,
           hc_hours: Number(r.hc_hours) || 0,
           ot_hours: Number(r.ot_hours) || 0,
           attendance_type: r.attendance_type || "work",
+          company: r.company || "",
           expand: r.expand,
         })),
       );
@@ -186,10 +199,12 @@ function AdminAttendance() {
   const grouped = useMemo(() => {
     const map = new Map<string, { user: any; rows: RowWithUser[] }>();
     for (const r of rows) {
-      const u = r.expand?.user || { id: r.user, full_name: "(Không rõ)" };
-      const entry = map.get(r.user) || { user: u, rows: [] };
+      const profile = r.expand?.user || { id: r.user, full_name: "(Không rõ)" };
+      const u = { ...profile, ...r.expand?.period, id: r.user, periodId: r.period || "" };
+      const key = `${r.user}:${r.period || "legacy"}`;
+      const entry = map.get(key) || { user: u, rows: [] };
       entry.rows.push(r);
-      map.set(r.user, entry);
+      map.set(key, entry);
     }
     return Array.from(map.values()).sort((a, b) =>
       (a.user.full_name || a.user.username || "").localeCompare(
@@ -200,11 +215,11 @@ function AdminAttendance() {
 
   const getFactoryNameAtDate = useCallback(
     (userId: string, date: string) =>
-      getEmploymentHistoryAtDate(
+      rows.find((row) => row.user === userId && row.date === date)?.company || getEmploymentHistoryAtDate(
         employmentHistories.filter((history) => history.user === userId),
         new Date(`${date}T00:00:00`),
-      )?.expand?.factory?.name || "",
-    [employmentHistories],
+      )?.expand?.factory?.name || rows.find((row) => row.user === userId)?.expand?.user?.company || "",
+    [employmentHistories, rows],
   );
 
   const filtered = useMemo(() => {
@@ -229,7 +244,7 @@ function AdminAttendance() {
       hc += r.hc_hours;
       ot += r.ot_hours;
     }
-    return { users: grouped.length, hc, ot, entries: rows.length };
+    return { users: new Set(rows.map((row) => row.user)).size, hc, ot, entries: rows.length };
   }, [rows, grouped]);
 
   const exportMonth = () => {
@@ -237,6 +252,7 @@ function AdminAttendance() {
       const u = r.expand?.user || {};
       return {
         "Họ tên": u.full_name || "",
+        "Mã NV": u.employee_code || "",
         "Số điện thoại": u.phone || "",
         "Nhà máy": getFactoryNameAtDate(r.user, r.date),
         Ngày: formatDateOnly(r.date),
@@ -261,6 +277,7 @@ function AdminAttendance() {
       const ot = rs.reduce((a, r) => a + r.ot_hours, 0);
       return {
         "Họ tên": user.full_name || "",
+        "Mã NV": user.employee_code || "",
         "Số điện thoại": user.phone || "",
         "Nhà máy": getFactoryNameAtDate(user.id, rs[rs.length - 1]?.date || ym(monthDate) + "-01"),
         "Số ngày công": rs.length,
@@ -333,7 +350,7 @@ function AdminAttendance() {
             : "";
         return (
           <button
-            key={user.id}
+            key={`${user.id}:${user.periodId}`}
             onClick={() => setDetailUser(user)}
             className="list-card border-l-[color:var(--status-info)] flex w-full items-center gap-3 text-left active:scale-[0.99] transition"
           >
@@ -345,7 +362,10 @@ function AdminAttendance() {
                 {user.full_name || user.username}
               </div>
               <div className="mt-0.5 text-[11px] text-muted-foreground">
-                {user.full_name || user.username || "—"} · {user.phone || "—"}
+                Mã NV: {user.employee_code || "—"} · Nhà máy: {getFactoryNameAtDate(user.id, lastWorkDate) || "—"}
+              </div>
+              <div className="mt-0.5 text-[11px] text-muted-foreground">
+                SĐT: {user.phone || "—"}
               </div>
               <div className="mt-1 flex flex-wrap gap-1">
                 <span className="chip chip-info">{rs.length} ngày</span>
@@ -375,7 +395,7 @@ function AdminAttendance() {
           {detailUser && (
             <UserDetailMonth
               user={detailUser}
-              rows={rows.filter((r) => r.user === detailUser.id)}
+              rows={rows.filter((r) => r.user === detailUser.id && (r.period || "") === detailUser.periodId)}
               periodStart={ym(monthDate) + "-01"}
             />
           )}
@@ -406,6 +426,11 @@ function UserDetailMonth({
   return (
     <div className="space-y-3">
       <div className="rounded-xl bg-primary/10 p-3 text-primary">
+        <div className="mb-2 border-b border-primary/15 pb-2">
+          <div className="text-base font-semibold">{user.full_name || user.username || "Chưa rõ tên"}</div>
+          <div className="text-xs opacity-80">Mã NV: {user.employee_code || "—"} · SĐT: {user.phone || "—"}</div>
+          <div className="text-xs opacity-80">Nhà máy: {user.company || "—"}</div>
+        </div>
         <div className="text-[11px] uppercase">Lương tạm tính</div>
         <div className="text-2xl font-bold">{formatVND(salary.total)}</div>
         <div className="text-[11px] opacity-80">
@@ -453,6 +478,7 @@ function UserDetailMonth({
 
 function AuthenticatedUserAttendance() {
   const { user, refresh } = useAuth();
+  const { data: appSettings } = useAppSettings();
   const [monthDate, setMonthDate] = useState(() => {
     const d = new Date();
     d.setDate(1);
@@ -461,7 +487,22 @@ function AuthenticatedUserAttendance() {
   const [rows, setRows] = useState<(AttendanceRow & { id: string })[]>([]);
   const [loading, setLoading] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [currentEmployment, setCurrentEmployment] = useState<LeaveReportHistory | null>(null);
+  const [periods, setPeriods] = useState<AttendancePeriod[]>([]);
+  const [selectedPeriodId, setSelectedPeriodId] = useState("");
+  const leaveProfile = periods.find((period) => period.id === selectedPeriodId) || null;
+  const canEditPeriod = Boolean(leaveProfile && !leaveProfile.leave_date);
+  const periodSalary = leaveProfile || user;
+  const reloadPeriods = useCallback(async () => {
+    if (!user?.id) return;
+    setLeaveProfileLoading(true);
+    try {
+      const items = await fetchAttendancePeriods(user.id);
+      setPeriods(items);
+      setSelectedPeriodId((id) => id || items.find((item) => !item.leave_date)?.id || items[0]?.id || "");
+    } catch (error) { toast.error(error); }
+    finally { setLeaveProfileLoading(false); }
+  }, [user?.id]);
+  const [leaveProfileLoading, setLeaveProfileLoading] = useState(true);
 
   const [date, setDate] = useState(todayStr());
   const [shift, setShift] = useState<Shift>("day");
@@ -481,23 +522,12 @@ function AuthenticatedUserAttendance() {
   });
   const [draftRows, setDraftRows] = useState<AttendanceRow[]>([]); // Draft entries cho ngày tương lai
 
-  useEffect(() => {
-    if (!user?.id) {
-      setCurrentEmployment(null);
-      return;
-    }
-    let alive = true;
-    fetchCurrentEmployment(user.id)
-      .then((history) => alive && setCurrentEmployment(history))
-      .catch(() => alive && setCurrentEmployment(null));
-    return () => {
-      alive = false;
-    };
-  }, [user?.id]);
+  useEffect(() => { void reloadPeriods(); }, [reloadPeriods]);
+  useEffect(() => { setRows([]); setDraftRows([]); setEntryOpen(false); }, [selectedPeriodId]);
 
   const userCutoffDay = useMemo(
-    () => normalizeCutoffDay(user?.attendance_cutoff_day),
-    [user?.attendance_cutoff_day],
+    () => normalizeCutoffDay(periodSalary?.attendance_cutoff_day),
+    [periodSalary?.attendance_cutoff_day],
   );
 
   const payrollPeriod = useMemo(
@@ -510,7 +540,7 @@ function AuthenticatedUserAttendance() {
     setLoading(true);
     try {
       const res = await pb.collection("attendance").getList(1, 100, {
-        filter: `user="${user.id}" && date>="${payrollPeriod.start}" && date<"${addDaysToDateKey(
+        filter: `user="${user.id}" && period="${selectedPeriodId}" && date>="${payrollPeriod.start}" && date<"${addDaysToDateKey(
           payrollPeriod.end,
           1,
         )}"`,
@@ -525,6 +555,7 @@ function AuthenticatedUserAttendance() {
           hc_hours: Number(r.hc_hours) || 0,
           ot_hours: Number(r.ot_hours) || 0,
           attendance_type: r.attendance_type || "work",
+          company: r.company || "",
         })),
       );
     } catch (e: any) {
@@ -532,7 +563,7 @@ function AuthenticatedUserAttendance() {
     } finally {
       setLoading(false);
     }
-  }, [payrollPeriod.end, payrollPeriod.start, user?.id]);
+  }, [payrollPeriod.end, payrollPeriod.start, user?.id, selectedPeriodId]);
   useEffect(() => {
     void fetchMonth();
   }, [fetchMonth]);
@@ -544,19 +575,19 @@ function AuthenticatedUserAttendance() {
   const salary = useMemo(
     () =>
       calcSalary(buckets, {
-        lcb: user?.lcb || 0,
-        chuyen_can: user?.chuyen_can || 0,
-        doi_song: user?.doi_song || 0,
-        tham_nien: user?.tham_nien || 0,
+        lcb: periodSalary?.lcb || 0,
+        chuyen_can: periodSalary?.chuyen_can || 0,
+        doi_song: periodSalary?.doi_song || 0,
+        tham_nien: periodSalary?.tham_nien || 0,
         rows: allRows,
         periodStart: payrollPeriod.start,
       }),
     [
       buckets,
-      user?.lcb,
-      user?.chuyen_can,
-      user?.doi_song,
-      user?.tham_nien,
+      periodSalary?.lcb,
+      periodSalary?.chuyen_can,
+      periodSalary?.doi_song,
+      periodSalary?.tham_nien,
       allRows,
       payrollPeriod.start,
     ],
@@ -573,6 +604,7 @@ function AuthenticatedUserAttendance() {
 
   // Lưu tạm cho ngày tương lai (không lưu vào database)
   const saveDraft = () => {
+    if (!canEditPeriod) return;
     const today = todayStr();
     if (date <= today) {
       toast.error("Chỉ lưu tạm cho ngày tương lai. Ngày này hãy dùng 'Lưu chấm công'.");
@@ -591,7 +623,7 @@ function AuthenticatedUserAttendance() {
               ot_hours: Number(otHours) || 0,
             };
 
-    const draftEntry: AttendanceRow = {
+    const draftEntry: AttendanceRow & { id: string } = {
       id: `draft-${date}-${Date.now()}`, // ID tạm thời
       date,
       ...normalizedPayload,
@@ -610,6 +642,23 @@ function AuthenticatedUserAttendance() {
 
   const submit = async () => {
     if (!user?.id || saving) return;
+    if (!canEditPeriod || !leaveProfile) { toast.error("Hãy bắt đầu ở nhà máy mới để chấm công."); return; }
+    if (date < leaveProfile.join_date.slice(0, 10)) { toast.error("Ngày công phải từ ngày bắt đầu làm."); return; }
+    const existingEntry = rows.find((row) => row.date === date);
+    const entryCompany = leaveProfile.company || "";
+    if (!entryCompany.trim()) {
+      toast.error("Vui lòng chọn công ty trong cài đặt chấm công.");
+      return;
+    }
+    if (
+      attendanceType !== "off" &&
+      leaveProfile?.leave_reported_at &&
+      entryCompany === leaveProfile.company &&
+      date >= (leaveProfile.leave_date || "").slice(0, 10)
+    ) {
+      toast.error("Bạn đã báo nghỉ ở công ty này. Hãy chọn công ty mới trong cài đặt để chấm công tiếp.");
+      return;
+    }
 
     // Chặn chấm công cho ngày tương lai
     const today = todayStr();
@@ -617,19 +666,29 @@ function AuthenticatedUserAttendance() {
       toast.error("Không thể chấm công cho ngày tương lai. Hãy dùng nút 'Lưu tạm' để xem thử.");
       return;
     }
+    const allowedPastDays =
+      appSettings.global_past_attendance_days ?? user.past_attendance_days;
+    if (
+      date < today &&
+      Number.isFinite(allowedPastDays) &&
+      calendarDaysBeforeToday(date, today) > Number(allowedPastDays)
+    ) {
+      toast.error(`Bạn chỉ được chấm công tối đa ${Number(allowedPastDays)} ngày trước.`);
+      return;
+    }
 
     setSaving(true);
 
     // Tính tiền mất nếu chọn nghỉ
     let dailyLoss: number | null = null;
-    if (attendanceType === "off" && user?.lcb) {
+    if (attendanceType === "off" && periodSalary?.lcb) {
       const estimate = estimateDailySalary(
         date,
         {
-          lcb: user.lcb,
-          chuyen_can: user.chuyen_can || 0,
-          doi_song: user.doi_song || 0,
-          tham_nien: user.tham_nien || 0,
+          lcb: periodSalary.lcb,
+          chuyen_can: periodSalary.chuyen_can || 0,
+          doi_song: periodSalary.doi_song || 0,
+          tham_nien: periodSalary.tham_nien || 0,
         },
         shift,
         isHoliday,
@@ -654,6 +713,8 @@ function AuthenticatedUserAttendance() {
               };
       const payload = {
         user: user.id,
+        company: leaveProfile.company || "",
+        period: leaveProfile.id,
         date,
         ...normalizedPayload,
         attendance_type: attendanceType,
@@ -689,6 +750,7 @@ function AuthenticatedUserAttendance() {
   };
 
   const remove = async (id: string) => {
+    if (!canEditPeriod) return;
     try {
       await pb.collection("attendance").delete(id);
       setRows((r) => r.filter((x) => x.id !== id));
@@ -739,17 +801,21 @@ function AuthenticatedUserAttendance() {
   const selectedRow = rows.find((r) => r.date === date);
 
   const openLeaveReport = () => {
+    if (!leaveProfile) {
+      toast.error("Không tải được thông tin tài khoản. Vui lòng tải lại trang.");
+      return;
+    }
     setLeaveDate(todayStr());
     setLeaveConfirmed(false);
     setLeaveOpen(true);
   };
 
   const submitLeave = async () => {
-    if (!currentEmployment || !leaveConfirmed || leaveSubmitting) return;
+    if (!leaveProfile || !leaveConfirmed || leaveSubmitting) return;
     setLeaveSubmitting(true);
     try {
-      const result = await submitLeaveReport(leaveDate);
-      setCurrentEmployment(result.history);
+      const result = await submitLeaveReport(leaveDate, leaveProfile.id);
+      await reloadPeriods();
       setLeaveOpen(false);
       await fetchMonth();
       toast.success("Đã gửi thông báo nghỉ việc cho Admin");
@@ -767,6 +833,8 @@ function AuthenticatedUserAttendance() {
       className="worker-attendance-page"
     >
       <div className="space-y-4">
+        <AttendancePeriodPicker periods={periods} selectedId={selectedPeriodId} loading={leaveProfileLoading}
+          onSelect={setSelectedPeriodId} onCreated={async (id) => { await reloadPeriods(); setSelectedPeriodId(id); }} />
         <div className="worker-attendance-layout">
           <aside className="worker-attendance-summary">
             <Card className="worker-attendance-salary overflow-hidden">
@@ -778,13 +846,26 @@ function AuthenticatedUserAttendance() {
                       {user?.full_name || user?.username || "Vô danh"}
                     </div>
                   </div>
-                  <button
-                    onClick={() => setSettingsOpen(true)}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 transition hover:bg-white/30"
-                    aria-label="Cài đặt chấm công"
+                  <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="h-8 shrink-0 border-2 border-white !bg-white px-3 text-xs font-bold !text-slate-900 shadow-md transition hover:!bg-slate-100 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-blue-700 disabled:border-white/70 disabled:!bg-slate-100 disabled:!text-slate-500 disabled:opacity-80 disabled:shadow-none"
+                    onClick={openLeaveReport}
+                    disabled={leaveProfileLoading || !canEditPeriod}
+                    aria-label="Báo nghỉ hẳn"
                   >
-                    <Settings className="h-4 w-4" />
-                  </button>
+                    {leaveProfile?.leave_reported_at ? "Đã báo" : "Báo nghỉ hẳn"}
+                  </Button>
+                    <button
+                      onClick={() => setSettingsOpen(true)}
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 transition hover:bg-white/30"
+                      aria-label="Cài đặt chấm công"
+                    >
+                      <Settings className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
                 <div className="mt-3 text-3xl font-extrabold tracking-tight">
                   {formatVND(salary.total)}
@@ -797,29 +878,8 @@ function AuthenticatedUserAttendance() {
                 {visibleRateCells.map((cell) => (
                   <RateCell key={cell.label} label={cell.label} hours={cell.hours} />
                 ))}
-                <RateCell label="LCB" hours={user?.lcb || 0} suffix="₫" className="col-span-2" />
+                <RateCell label="LCB" hours={periodSalary?.lcb || 0} suffix="₫" className="col-span-2" />
               </div>
-            </Card>
-            <Card className="space-y-3 border-amber-200 bg-amber-50/70 p-4">
-              <div className="flex items-start gap-3">
-                <LogOut className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold text-amber-950">Báo nghỉ việc</div>
-                  <p className="mt-1 text-xs leading-5 text-amber-900/80">
-                    Thông báo ngày chính thức nghỉ hẳn tại nhà máy hiện tại cho Admin.
-                  </p>
-                </div>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full border-amber-300 bg-white text-amber-950 hover:bg-amber-100"
-                onClick={openLeaveReport}
-                disabled={!currentEmployment || hasLeaveReport(currentEmployment)}
-              >
-                <LogOut className="h-4 w-4" />
-                {currentEmployment?.leave_reported_at ? "Đã báo nghỉ việc" : "Báo nghỉ việc"}
-              </Button>
             </Card>
           </aside>
 
@@ -832,7 +892,7 @@ function AuthenticatedUserAttendance() {
             <div className="flex items-center justify-center rounded-2xl shadow-soft">
               <MonthSwitcher value={monthDate} onChange={setMonthDate} neutral />
             </div>
-            <MonthCalendar period={payrollPeriod} rows={rows} onPickDate={openEntryForDate} />
+            <MonthCalendar period={payrollPeriod} rows={rows} onPickDate={(day) => { if (canEditPeriod) openEntryForDate(day); else toast.error("Bảng công này chỉ được xem. Hãy mở đợt làm việc mới để chấm công."); }} />
             <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-muted-foreground">
               <span className="inline-flex items-center gap-1">
                 <Sun className="h-3 w-3 text-[color:var(--status-warning-fg)]" />
@@ -974,7 +1034,7 @@ function AuthenticatedUserAttendance() {
           open={leaveOpen}
           onOpenChange={setLeaveOpen}
           title="Báo nghỉ việc"
-          description="Thông báo này sẽ được gửi đến Admin và cập nhật lịch chấm công của bạn."
+          description="Bảng công sẽ khóa ngay khi xác nhận. Ngày nghỉ là ngày đầu tiên không còn làm tại nhà máy này."
           footer={
             <div className="flex w-full gap-2 sm:justify-end">
               <Button type="button" variant="outline" onClick={() => setLeaveOpen(false)}>
@@ -997,12 +1057,12 @@ function AuthenticatedUserAttendance() {
               <DateInput
                 value={leaveDate}
                 onChange={setLeaveDate}
-                min={currentEmployment?.join_date?.slice(0, 10)}
+                min={leaveProfile?.join_date?.slice(0, 10)}
               />
             </div>
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-950">
-              Tôi xác nhận đã nghỉ hẳn tại nhà máy hiện tại và không còn đi làm nữa. Từ ngày đã chọn
-              đến hết tháng, lịch chấm công sẽ được ghi nhận là nghỉ.
+              Tôi xác nhận nghỉ hẳn tại công ty hiện tại từ ngày đã chọn. Khi đi làm ở công ty khác,
+              hãy mở đợt làm việc mới để tiếp tục chấm công. Bảng đã đóng chỉ được xem.
             </div>
             <label className="flex items-start gap-3 rounded-xl border p-3">
               <Checkbox
@@ -1012,9 +1072,9 @@ function AuthenticatedUserAttendance() {
               />
               <span className="text-sm leading-5">Tôi xác nhận thông tin trên là đúng.</span>
             </label>
-            {currentEmployment?.expand?.factory?.name && (
+            {leaveProfile?.company && (
               <div className="text-xs text-muted-foreground">
-                Nhà máy hiện tại: {currentEmployment.expand.factory.name}
+                Nhà máy hiện tại: {leaveProfile.company}
               </div>
             )}
           </div>
@@ -1376,7 +1436,7 @@ function LocalAttendance() {
               </Button>
             )}
             {date > todayStr() ? (
-              <Button type="button" variant="secondary" className="flex-1" onClick={saveDraft}>
+              <Button type="button" variant="secondary" className="flex-1" onClick={submit}>
                 <Plus className="h-4 w-4" /> Lưu tạm (xem thử)
               </Button>
             ) : (
@@ -1417,9 +1477,13 @@ function LocalAttendanceProfileDialog({
   onSave: (profile: LocalAttendanceProfile) => void;
 }) {
   const [form, setForm] = useState(profile);
+  const [factories, setFactories] = useState<FactoryRecord[]>([]);
   useEffect(() => {
     if (open) setForm(profile);
   }, [open, profile]);
+  useEffect(() => {
+    if (open) fetchFactories().then(setFactories).catch(() => setFactories([]));
+  }, [open]);
   return (
     <ResponsiveOverlay
       open={open}
@@ -1449,6 +1513,10 @@ function LocalAttendanceProfileDialog({
             placeholder="Ví dụ: Nguyễn Văn A"
             autoFocus
           />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1"><Label className="text-xs">Mã nhân viên</Label><Input value={form.employee_code} onChange={(event) => setForm({ ...form, employee_code: event.target.value })} placeholder="Ví dụ: NV001" /></div>
+          <div className="space-y-1"><Label className="text-xs">Tên nhà máy</Label><Select value={form.company || undefined} onValueChange={(value) => setForm({ ...form, company: value })}><SelectTrigger><SelectValue placeholder="Chọn nhà máy" /></SelectTrigger><SelectContent>{factories.map((factory) => <SelectItem key={factory.id} value={factory.name}>{factory.name}</SelectItem>)}</SelectContent></Select></div>
         </div>
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
           Hồ sơ này chỉ phục vụ tính toán tham khảo trên máy. Muốn công ty ghi nhận chính thức, hãy
@@ -1684,7 +1752,10 @@ function AttendanceSettingsDialog({
   onSaved: () => Promise<void>;
 }) {
   const { user } = useAuth();
+  const [factories, setFactories] = useState<FactoryRecord[]>([]);
   const [form, setForm] = useState({
+    employee_code: "",
+    company: "",
     attendance_cutoff_day: 0,
     lcb: 0,
     chuyen_can: 0,
@@ -1696,6 +1767,8 @@ function AttendanceSettingsDialog({
   useEffect(() => {
     if (open && user) {
       setForm({
+        employee_code: user.employee_code || "",
+        company: user.company || "",
         attendance_cutoff_day: user.attendance_cutoff_day || 0,
         lcb: user.lcb ?? 0,
         chuyen_can: user.chuyen_can ?? 0,
@@ -1704,6 +1777,9 @@ function AttendanceSettingsDialog({
       });
     }
   }, [open, user]);
+  useEffect(() => {
+    if (open) fetchFactories().then(setFactories).catch(() => setFactories([]));
+  }, [open]);
 
   const save = async () => {
     if (!user) return;
@@ -1711,6 +1787,7 @@ function AttendanceSettingsDialog({
     try {
       const cutoff = form.attendance_cutoff_day;
       await pb.collection("users").update(user.id, {
+        employee_code: form.employee_code.trim(),
         attendance_cutoff_day: cutoff >= 1 && cutoff <= 31 ? cutoff : null,
         lcb: Number(form.lcb) || 0,
         chuyen_can: Number(form.chuyen_can) || 0,
@@ -1742,6 +1819,9 @@ function AttendanceSettingsDialog({
           void save();
         }}
       >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1"><Label className="text-xs">Mã nhân viên</Label><Input value={form.employee_code} onChange={(e) => setForm({ ...form, employee_code: e.target.value })} placeholder="Ví dụ: NV001" /></div>
+        </div>
         <SettingsNumberField
           label="Ngày chốt công (1–31, để trống = theo tháng dương lịch)"
           value={form.attendance_cutoff_day || ""}

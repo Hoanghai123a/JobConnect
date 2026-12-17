@@ -31,7 +31,8 @@ export interface EmploymentHistoryRecord {
 export async function findActiveEmploymentByUser(
   userId: string,
 ): Promise<EmploymentHistoryRecord | null> {
-  return null;
+  const rows = await fetchEmploymentHistories([userId]);
+  return getCurrentEmploymentHistory(rows);
 }
 
 /**
@@ -46,9 +47,14 @@ export async function createEmploymentHistory(data: any): Promise<EmploymentHist
  * Stub: Returns empty array
  */
 export async function fetchEmploymentHistories(
-  userIds: string[],
+  userIds: string[] = [],
 ): Promise<EmploymentHistoryRecord[]> {
-  return [];
+  const filter = userIds.length ? userIds.map((id) => `user="${id}"`).join(" || ") : "";
+  return (await pb.collection("employment_histories").getFullList<EmploymentHistoryRecord>({
+    filter,
+    sort: "-join_date,-created",
+    expand: "factory",
+  })) as EmploymentHistoryRecord[];
 }
 
 /**
@@ -86,7 +92,7 @@ export function deriveEmploymentStatus(record: EmploymentHistoryRecord): Employm
 export function getLatestEmploymentHistory(
   histories: EmploymentHistoryRecord[],
 ): EmploymentHistoryRecord | null {
-  return null;
+  return [...histories].sort((a, b) => (b.join_date || "").localeCompare(a.join_date || ""))[0] || null;
 }
 
 /**
@@ -95,7 +101,8 @@ export function getLatestEmploymentHistory(
 export function getCurrentEmploymentHistory(
   histories: EmploymentHistoryRecord[],
 ): EmploymentHistoryRecord | null {
-  return null;
+  const today = new Date().toISOString().slice(0, 10);
+  return histories.find((row) => (!row.join_date || row.join_date <= today) && (!row.leave_date || row.leave_date >= today)) || getLatestEmploymentHistory(histories);
 }
 
 /**
@@ -103,14 +110,15 @@ export function getCurrentEmploymentHistory(
  */
 export function getEmploymentHistoryAtDate(
   histories: EmploymentHistoryRecord[],
-  date: string,
+  date: string | Date,
 ): EmploymentHistoryRecord | null {
-  return null;
+  const value = typeof date === "string" ? date.slice(0, 10) : date.toISOString().slice(0, 10);
+  return histories.find((row) => (!row.join_date || row.join_date.slice(0, 10) <= value) && (!row.leave_date || row.leave_date.slice(0, 10) >= value)) || null;
 }
 
 /**
  * Stub: Always returns false
  */
 export function isCurrentlyWorking(employment: EmploymentHistoryRecord): boolean {
-  return false;
+  return getCurrentEmploymentHistory([employment])?.id === employment.id;
 }

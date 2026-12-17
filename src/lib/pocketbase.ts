@@ -34,6 +34,8 @@ export interface UserRecord {
   approvalStatus?: "pending" | "approved" | "rejected";
   status?: "active" | "disabled";
   attendance_cutoff_day?: number;
+  /** Số ngày tối đa được phép chấm công ngược; bỏ trống = không giới hạn. */
+  past_attendance_days?: number | null;
   lcb?: number;
   chuyen_can?: number;
   doi_song?: number;
@@ -52,6 +54,7 @@ export interface UserRecord {
   last_login?: string;
   // Leaderboard fields
   employee_code?: string;
+  company?: string;
   is_internal?: boolean;
 }
 

@@ -55,7 +55,7 @@ export function LocalSyncDialog({ open, onClose, onSyncComplete }: LocalSyncDial
       setResult(syncResult);
       setStep("complete");
 
-      if (syncResult.success > 0) {
+      if (syncResult.failed === 0 && (syncResult.success > 0 || syncResult.skipped > 0)) {
         clearLocalAttendanceData();
         onSyncComplete?.();
       }

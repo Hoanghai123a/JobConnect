@@ -4,6 +4,7 @@ migrate(
   (db) => {
     const dao = new Dao(db);
     const collection = dao.findCollectionByNameOrId("employment_histories");
+    if (!collection) return;
 
     if (!collection.schema.getFieldByName("leave_reported_at")) {
       collection.schema.addField(
@@ -29,6 +30,7 @@ migrate(
   (db) => {
     const dao = new Dao(db);
     const collection = dao.findCollectionByNameOrId("employment_histories");
+    if (!collection) return;
     const field = collection.schema.getFieldByName("leave_reported_at");
     if (field) {
       collection.schema.removeField(field.id);

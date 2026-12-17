@@ -2,6 +2,7 @@ export type LeaveReportHistory = {
   id: string;
   user: string;
   factory?: string;
+  company?: string;
   employee_code?: string;
   join_date?: string;
   leave_date?: string;

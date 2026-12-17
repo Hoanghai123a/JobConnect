@@ -12,6 +12,7 @@ export interface LeaderboardEntry {
   fullName: string;
   employeeCode: string;
   factoryName: string;
+  company?: string;
   avatar?: string;
   avatarRecord?: LeaderboardAvatarRecord;
   hcHours: number;
