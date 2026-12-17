@@ -299,7 +299,10 @@ function GroupChatPage() {
     setActiveRoomId(room.id);
   };
 
-  const closeRoom = () => setActiveRoomId(null);
+  const closeRoom = () => {
+    setActiveRoomId(null);
+    setReloadToken((prev) => prev + 1);
+  };
 
   const openCreateRoom = () => {
     setRoomForm({ name: "", description: "", is_default: false });
@@ -546,6 +549,12 @@ function GroupChatPage() {
 
         {roomsLoading ? (
           <DataLoadingState variant="list" label="Đang tải danh sách phòng chat..." rows={3} />
+        ) : chatData.error ? (
+          <Card className="space-y-3 rounded-2xl p-4" role="alert">
+            <p className="text-sm font-semibold">Không tải được danh sách phòng trò chuyện</p>
+            <p className="break-words text-sm text-muted-foreground">{chatData.error}</p>
+            <Button onClick={() => setReloadToken((prev) => prev + 1)}>Thử lại</Button>
+          </Card>
         ) : visibleRooms.length === 0 ? (
           <EmptyState
             icon={MessageSquareText}
@@ -945,8 +954,11 @@ function RoomChatView({
   const [roomBans, setRoomBans] = useState<ChatRoomBan[]>([]);
   const [isAnonymous, setIsAnonymous] = useState(() => {
     // Load từ localStorage, mặc định là false (hiện họ tên)
-    const saved = localStorage.getItem("chat_anonymous_mode");
-    return saved === "true";
+    try {
+      return localStorage.getItem("chat_anonymous_mode") === "true";
+    } catch {
+      return false;
+    }
   });
   const [messageTimeVisible, setMessageTimeVisible] = useState<string | null>(null);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
@@ -974,9 +986,20 @@ function RoomChatView({
   const toggleAnonymous = () => {
     const newValue = !isAnonymous;
     setIsAnonymous(newValue);
-    localStorage.setItem("chat_anonymous_mode", String(newValue));
+    try {
+      localStorage.setItem("chat_anonymous_mode", String(newValue));
+    } catch {
+      // Vẫn sử dụng được trong phiên hiện tại khi bộ nhớ bị chặn.
+    }
     toast.success(newValue ? "Đã bật chế độ ẩn danh" : "Đã tắt chế độ ẩn danh");
   };
+
+  useEffect(() => {
+    if (loading || !user?.id || document.visibilityState !== "visible") return;
+    const latest = messages.filter((message) => !message.id.startsWith("temp-"))
+      .reduce((at, message) => Math.max(at, new Date(message.created).getTime() || 0), 0);
+    if (latest) markSeen(chatSeenScope(room.id), user.id, latest);
+  }, [loading, messages, room.id, user?.id]);
 
   // Check ban status và mark seen khi messages load xong
   useEffect(() => {
@@ -1002,16 +1025,6 @@ function RoomChatView({
       // Refresh user data
       if (!isGuest) {
         await onRefreshMe();
-      }
-
-      // Mark seen
-      const latest = messages[messages.length - 1];
-      if (!isGuest && latest) {
-        markSeen(
-          chatSeenScope(room.id),
-          user?.id,
-          new Date(latest.created).getTime(),
-        );
       }
 
       // Auto-scroll to bottom (chỉ lần đầu load)

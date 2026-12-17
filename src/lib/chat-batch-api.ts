@@ -35,6 +35,14 @@ export async function batchLoadRoomPreviews(
 
   try {
     const cached = await readPreviewCache(viewer, roomIds);
+    for (const [roomId, preview] of cached) {
+      const seen = getSeen(`chat:${roomId}`, viewer.id);
+      if (seen && preview.lastMessage && seen >= new Date(preview.lastMessage.created).getTime()) {
+        cached.set(roomId, { ...preview, unreadCount: 0 });
+      } else if (seen > new Date(preview.generatedAt).getTime()) {
+        cached.delete(roomId);
+      }
+    }
     const cachedIds = new Set(cached.keys());
     const missingIds = roomIds.filter((id) => !cachedIds.has(id));
 

@@ -6,10 +6,11 @@ import { pb } from "./pocketbase";
  * Sử dụng navigator.onLine và PocketBase realtime connection status
  */
 export function useOnlineStatus() {
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [isOnline, setIsOnline] = useState(true);
   const [pbConnected, setPbConnected] = useState(true);
 
   useEffect(() => {
+    setIsOnline(navigator.onLine);
     const handleOnline = () => {
       console.log("[Offline] Browser is online");
       setIsOnline(true);

@@ -150,14 +150,19 @@ export function DashboardPage() {
       return res.totalItems || 0;
     };
 
-    (async () => {
+    let refreshing = false;
+    const refreshUnread = async () => {
+      if (refreshing || document.visibilityState !== "visible") return;
+      refreshing = true;
       const me = `user = "${user.id}"`;
       const chatCount = async () => {
         try {
           const memberships = await pb.collection("chat_room_members").getFullList({
             filter: `user = "${user.id}"`,
           });
-          const roomIds = (memberships as unknown as Array<{ room: string }>).map((m) => m.room);
+          const rooms = await pb.collection("chat_rooms").getFullList();
+          const memberIds = new Set(memberships.map((m) => m.room));
+          const roomIds = rooms.filter((room) => isAdmin || room.is_default || memberIds.has(room.id)).map((room) => room.id);
           if (!roomIds.length) return 0;
           let total = 0;
           for (const roomId of roomIds) {
@@ -186,12 +191,20 @@ export function DashboardPage() {
         countNewer("advances", "resolved_at", "advances", me).catch(() => 0),
       ]);
       if (alive) setUnread({ news, chat, check: check + salary, advances });
-    })();
+      refreshing = false;
+    };
+    void refreshUnread();
+    const timer = window.setInterval(() => void refreshUnread(), 15000);
+    window.addEventListener("focus", refreshUnread);
+    document.addEventListener("visibilitychange", refreshUnread);
 
     return () => {
       alive = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshUnread);
+      document.removeEventListener("visibilitychange", refreshUnread);
     };
-  }, [user?.id]);
+  }, [user?.id, isAdmin]);
 
   useEffect(() => {
     if (isAdmin) {
@@ -656,7 +669,7 @@ export function DashboardPage() {
                 label="Trò chuyện"
                 icon={MessagesSquare}
                 size="compact"
-                badge={toBadge(unread.chat)}
+                notificationDot={unread.chat > 0}
                 allowGuest
               />
               <FeatureTile
@@ -715,7 +728,7 @@ export function DashboardPage() {
                 label="Trò chuyện"
                 icon={MessagesSquare}
                 size="compact"
-                badge={user && toBadge(unread.chat)}
+                notificationDot={!!user && unread.chat > 0}
                 allowGuest
               />
               <FeatureTile

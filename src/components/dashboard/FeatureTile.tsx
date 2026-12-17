@@ -22,6 +22,7 @@ interface Props {
   size?: "default" | "compact";
   align?: "start" | "center";
   badge?: string;
+  notificationDot?: boolean;
   disabled?: boolean;
   disabledReason?: string;
   allowGuest?: boolean;
@@ -37,6 +38,7 @@ export function FeatureTile({
   size = "default",
   align,
   badge,
+  notificationDot,
   disabled = false,
   disabledReason,
   allowGuest = false,
@@ -79,6 +81,8 @@ export function FeatureTile({
         >
           <Lock className="h-3 w-3" />
         </span>
+      ) : notificationDot ? (
+        <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-red-600 ring-2 ring-background" role="status" aria-label="Có tin nhắn chưa đọc" />
       ) : badge ? (
         <span
           className={cn(

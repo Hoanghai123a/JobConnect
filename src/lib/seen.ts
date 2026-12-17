@@ -13,5 +13,6 @@ export function getSeen(scope: string, userId?: string): number {
 
 export function markSeen(scope: string, userId?: string, at: number = Date.now()) {
   if (!userId || typeof window === "undefined") return;
+  if (!Number.isFinite(at) || at <= getSeen(scope, userId)) return;
   window.localStorage.setItem(key(scope, userId), String(at));
 }
