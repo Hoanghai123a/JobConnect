@@ -2,7 +2,7 @@ import { pb } from "./pocketbase";
 import { getPBUpstream } from "./pocketbase-config";
 
 const GUEST_SESSION_KEY = "guest_session_id";
-const GUEST_LAST_LOG_KEY = "guest_last_log_date";
+const GUEST_LAST_LOG_KEY = "guest_last_log_date_v2";
 
 /**
  * Lấy hoặc tạo session ID cho guest
@@ -32,7 +32,7 @@ export async function logGuestLogin() {
   try {
     const sessionId = getGuestSessionId();
     const now = new Date();
-    const today = now.toISOString().split('T')[0]; // "2026-09-23"
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(now); // "2026-09-23"
 
     // Kiểm tra đã log hôm nay chưa
     const lastLogDate = localStorage.getItem(GUEST_LAST_LOG_KEY);
@@ -42,7 +42,7 @@ export async function logGuestLogin() {
     }
 
     // Ghi log vào login_history
-    await fetch(`${getPBUpstream()}/api/collections/login_history/records`, {
+    const response = await fetch(`${getPBUpstream()}/api/collections/login_history/records`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -54,6 +54,8 @@ export async function logGuestLogin() {
         login_at: now.toISOString(),
       }),
     });
+
+    if (!response.ok) throw new Error(`Không ghi được lượt truy cập: ${response.status}`);
 
     // Lưu ngày đã log
     localStorage.setItem(GUEST_LAST_LOG_KEY, today);

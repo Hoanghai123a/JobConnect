@@ -348,6 +348,8 @@ function CoinSettingsPage() {
       };
 
       for (const setting of DEFAULT_SETTINGS) {
+        // Trạng thái trò chơi chỉ được lưu ở Cài đặt hệ thống > Trò chơi.
+        if (setting.category === "game") continue;
         const value = updatedSettings[setting.key];
 
         try {
@@ -408,14 +410,16 @@ function CoinSettingsPage() {
       if (existing) {
         await pb.collection("coin_settings").update(existing.id, {
           coin_amount: newValue,
+          active: checked,
+          category: "game",
         });
       } else {
         await pb.collection("coin_settings").create({
           setting_key: "game_enabled",
           coin_amount: newValue,
           description: "Bật/tắt trò chơi nông trại",
-          category: "other",
-          active: true,
+          category: "game",
+          active: checked,
         });
       }
 

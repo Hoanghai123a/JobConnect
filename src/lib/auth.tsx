@@ -12,7 +12,7 @@ import { pb, type UserRecord } from "./pocketbase";
 import { getPBUpstream } from "./pocketbase-config";
 import { clearGuestSession, logGuestLogin } from "./guest-tracking";
 
-const USER_LAST_LOG_KEY = "user_last_log_date";
+const USER_LAST_LOG_KEY = "user_last_log_date_v2";
 
 /**
  * Ghi log user daily active vào login_history (chỉ 1 lần mỗi ngày)
@@ -20,7 +20,7 @@ const USER_LAST_LOG_KEY = "user_last_log_date";
 async function logDailyActiveUser(token: string, userId: string) {
   try {
     const now = new Date();
-    const today = now.toISOString().split('T')[0]; // "2026-09-23"
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(now); // "2026-09-23"
 
     // Kiểm tra đã log hôm nay chưa
     const lastLogDate = localStorage.getItem(`${USER_LAST_LOG_KEY}:${userId}`);
@@ -30,7 +30,7 @@ async function logDailyActiveUser(token: string, userId: string) {
     }
 
     // Ghi log vào login_history
-    await fetch(`${getPBUpstream()}/api/collections/login_history/records`, {
+    const response = await fetch(`${getPBUpstream()}/api/collections/login_history/records`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -43,6 +43,8 @@ async function logDailyActiveUser(token: string, userId: string) {
         login_at: now.toISOString(),
       }),
     });
+
+    if (!response.ok) throw new Error(`Không ghi được lượt truy cập: ${response.status}`);
 
     // Lưu ngày đã log
     localStorage.setItem(`${USER_LAST_LOG_KEY}:${userId}`, today);
@@ -198,10 +200,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           } else {
             setUser(refreshedUser ?? null);
 
-            // Ghi log daily active user (1 lần mỗi ngày)
-            if (refreshedUser?.id && pb.authStore.token) {
-              logDailyActiveUser(pb.authStore.token, refreshedUser.id).catch(() => {});
-            }
+
           }
         } else {
           setUser(null);
@@ -253,20 +252,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [expirePasswordReauth, loading, user?.id]);
 
-  // Ghi log guest daily active khi app load
+  // Ghi nhận truy cập ở mọi trang, kể cả phiên đăng nhập được giữ lại.
   useEffect(() => {
-    if (loading) return; // Đợi auth check xong
-
-    // Nếu đang ở guest mode → ghi log
-    const isGuestMode =
-      typeof window !== "undefined" &&
-      window.localStorage.getItem("jobconnect:guest-mode") === "true" &&
-      !user;
-
-    if (isGuestMode) {
-      logGuestLogin().catch(() => {});
-    }
-  }, [loading, user]);
+    if (loading) return;
+    let pending = false;
+    const trackVisit = async () => {
+      if (document.visibilityState !== "visible" || pending) return;
+      pending = true;
+      try {
+        if (pb.authStore.isValid && user?.id) {
+          await logDailyActiveUser(pb.authStore.token, user.id);
+        } else if (!user) {
+          await logGuestLogin();
+        }
+      } finally {
+        pending = false;
+      }
+    };
+    void trackVisit();
+    document.addEventListener("visibilitychange", trackVisit);
+    window.addEventListener("online", trackVisit);
+    const interval = window.setInterval(trackVisit, 60000);
+    return () => {
+      document.removeEventListener("visibilitychange", trackVisit);
+      window.removeEventListener("online", trackVisit);
+      window.clearInterval(interval);
+    };
+  }, [loading, user?.id]);
 
   const login = useCallback(async (identity: string, password: string) => {
     const res = await fetch("/api/public/pocketbase-auth", {

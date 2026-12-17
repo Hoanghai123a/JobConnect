@@ -9,13 +9,13 @@ import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 
 function daysAgoIso(days: number) {
-  const d = new Date();
+  const d = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
   d.setDate(d.getDate() - days);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function todayIso() {
-  const now = new Date();
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
@@ -23,8 +23,8 @@ function isInRange(dateStr: string | undefined, from: string, to: string) {
   if (!dateStr) return false;
   const t = new Date(dateStr).getTime();
   if (Number.isNaN(t)) return false;
-  const fromT = new Date(`${from}T00:00:00`).getTime();
-  const toT = new Date(`${to}T23:59:59.999`).getTime();
+  const fromT = new Date(`${from}T00:00:00+07:00`).getTime();
+  const toT = new Date(`${to}T23:59:59.999+07:00`).getTime();
   return t >= fromT && t <= toT;
 }
 
@@ -37,9 +37,11 @@ type LoginHistoryRecord = {
 };
 
 export function AccountActivityStats() {
-  const [from, setFrom] = useState(daysAgoIso(7));
+  const [from, setFrom] = useState(daysAgoIso(6));
   const [to, setTo] = useState(todayIso());
   const [loginHistory, setLoginHistory] = useState<LoginHistoryRecord[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  const [totalAccounts, setTotalAccounts] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -53,9 +55,15 @@ export function AccountActivityStats() {
           sort: "-login_at"
         });
         if (!alive) return;
+        const accounts = await pb.collection("users").getList(1, 1, { fields: "id" });
+        if (!alive) return;
+        setTotalAccounts(accounts.totalItems);
         setLoginHistory(historyList);
       } catch (e: any) {
-        if (alive) toast.error(e?.message || "Không tải được thống kê tài khoản");
+        if (alive) {
+          setLoadError(true);
+          toast.error(e?.message || "Không tải được thống kê tài khoản");
+        }
       } finally {
         if (alive) setLoading(false);
       }
@@ -88,8 +96,8 @@ export function AccountActivityStats() {
     // Đếm số lượng đăng nhập theo từng ngày
     const dailyData = days.map((day) => {
       // Parse ngày theo giờ địa phương (Vietnam UTC+7)
-      const dayStart = new Date(`${day}T00:00:00`).getTime();
-      const dayEnd = new Date(`${day}T23:59:59.999`).getTime();
+      const dayStart = new Date(`${day}T00:00:00+07:00`).getTime();
+      const dayEnd = new Date(`${day}T23:59:59.999+07:00`).getTime();
 
       // Đếm unique users đăng nhập trong ngày
       const usersCount = new Set(
@@ -125,6 +133,8 @@ export function AccountActivityStats() {
     };
   }, [loginHistory, from, to]);
 
+  if (loadError) return <Card className="p-3 text-sm">Không tải được thống kê. Vui lòng tải lại trang để thử lại.</Card>;
+
   if (loading) {
     return (
       <section className="rounded-3xl bg-card p-3 shadow-soft">
@@ -140,7 +150,7 @@ export function AccountActivityStats() {
     <section className="rounded-3xl bg-card p-3 shadow-soft">
       <div className="px-1 pb-2 pt-1">
         <div className="text-sm font-semibold tracking-tight">Thống kê tài khoản</div>
-        <div className="text-[11px] text-muted-foreground">Đăng nhập theo khoảng thời gian</div>
+        <div className="text-[11px] text-muted-foreground">Lượt vào app theo giờ Việt Nam, không cần chấm công. Khách được đếm theo trình duyệt.</div>
       </div>
 
       <Card className="space-y-2 p-3">
@@ -158,21 +168,21 @@ export function AccountActivityStats() {
           <QuickBtn
             label="7 ngày"
             onClick={() => {
-              setFrom(daysAgoIso(7));
+              setFrom(daysAgoIso(6));
               setTo(todayIso());
             }}
           />
           <QuickBtn
             label="30 ngày"
             onClick={() => {
-              setFrom(daysAgoIso(30));
+              setFrom(daysAgoIso(29));
               setTo(todayIso());
             }}
           />
           <QuickBtn
             label="90 ngày"
             onClick={() => {
-              setFrom(daysAgoIso(90));
+              setFrom(daysAgoIso(89));
               setTo(todayIso());
             }}
           />
@@ -180,9 +190,9 @@ export function AccountActivityStats() {
       </Card>
 
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <StatCard label="Tổng tài khoản" value={stats.total} icon={Users} tone="primary" />
+        <StatCard label="Tổng tài khoản" value={totalAccounts} icon={Users} tone="primary" />
         <StatCard
-          label="Đăng nhập trong kỳ"
+          label="Vào app trong kỳ"
           value={stats.totalActive}
           icon={UserRoundCheck}
           tone="success"
@@ -195,7 +205,7 @@ export function AccountActivityStats() {
         {/* Card thống kê 2 nhóm */}
         <div className="grid grid-cols-2 gap-2">
           <GroupCard
-            label="User"
+            label="Có tài khoản"
             icon={UserRoundCheck}
             total={stats.users.total}
             active={stats.users.active}
@@ -203,7 +213,7 @@ export function AccountActivityStats() {
             description="Tài khoản đã đăng ký"
           />
           <GroupCard
-            label="Guest"
+            label="Khách"
             icon={UserRound}
             total={stats.guests.total}
             active={stats.guests.active}
@@ -405,7 +415,7 @@ function GroupCard({
       </div>
       <div className="mt-1 text-xs">
         <span className="font-semibold">{active}</span>
-        <span className="text-muted-foreground"> đăng nhập trong kỳ</span>
+        <span className="text-muted-foreground"> vào app trong kỳ</span>
       </div>
     </div>
   );

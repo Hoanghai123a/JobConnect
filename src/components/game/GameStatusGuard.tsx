@@ -17,24 +17,32 @@ export function GameStatusGuard({
 }: GameStatusGuardProps) {
   const [loading, setLoading] = useState(true);
   const [gameEnabled, setGameEnabled] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setGameEnabled(false);
+    setLoadError(false);
     async function checkGameStatus() {
       try {
         // Lấy setting từ PocketBase
         const result = await pb.collection("coin_settings").getFirstListItem(`setting_key = "${settingKey}"`);
         // Kiểm tra field active
-        setGameEnabled(result.active ?? true);
+        if (active) setGameEnabled(result.active === true);
       } catch (error) {
-        // Nếu không tìm thấy setting, mặc định là bật
-        console.warn(`Could not fetch ${settingKey} setting, defaulting to enabled`, error);
-        setGameEnabled(true);
+        console.warn(`Could not fetch ${settingKey} setting`, error);
+        if (active) {
+          setGameEnabled(false);
+          setLoadError(true);
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
     checkGameStatus();
+    return () => { active = false; };
   }, [settingKey]);
 
   if (loading) {
@@ -47,13 +55,13 @@ export function GameStatusGuard({
 
   if (!gameEnabled) {
     return (
-      <PageContainer title="Đang phát triển" subtitle="" showNav>
+      <PageContainer title={loadError ? "Chưa thể mở trò chơi" : "Đang phát triển"} subtitle="" showNav>
         <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-6 text-center">
           <Activity className="h-16 w-16 text-muted-foreground opacity-50" />
           <div className="space-y-2">
-            <h2 className="text-xl font-semibold">Đang phát triển</h2>
+            <h2 className="text-xl font-semibold">{loadError ? "Chưa thể mở trò chơi" : "Đang phát triển"}</h2>
             <p className="text-sm text-muted-foreground">
-              Trò chơi {gameName} đang được nâng cấp.
+              {loadError ? "Không thể kiểm tra trạng thái trò chơi. Vui lòng kiểm tra kết nối và tải lại trang." : `Trò chơi ${gameName} đang được nâng cấp.`}
               <br />
               Vui lòng quay lại sau!
             </p>
