@@ -27,6 +27,7 @@ export function BulkUserUpdateImportCard({ actor }: BulkUserUpdateImportCardProp
         "Cập nhật tài khoản": [
           {
             "Tên đăng nhập": "nguyenvana",
+            "Mã tài khoản": "001234",
             "Họ tên mới": "Nguyễn Văn A",
             "Số điện thoại mới": "0900000001",
             "CCCD mới": "001099012345",
@@ -71,6 +72,7 @@ export function BulkUserUpdateImportCard({ actor }: BulkUserUpdateImportCardProp
       for (const [index, row] of rows.entries()) {
         const rowNumber = index + 2;
         const username = pickValue(row, ["Tên đăng nhập", "username"]);
+        const accountCode = pickValue(row, ["Mã tài khoản", "Mã tài khoản mới", "account_code"]);
         const fullName = pickValue(row, ["Họ tên mới", "full_name"]);
         const phone = pickValue(row, ["Số điện thoại mới", "phone"]);
         const cccd = pickValue(row, ["CCCD mới", "cccd"]);
@@ -103,7 +105,12 @@ export function BulkUserUpdateImportCard({ actor }: BulkUserUpdateImportCardProp
           continue;
         }
 
+        if (accountCode.length > 100) {
+          addFailedRow("Mã tài khoản tối đa 100 ký tự");
+          continue;
+        }
         const updatePayload: Record<string, unknown> = {};
+        if (accountCode) updatePayload.account_code = accountCode;
         if (fullName) updatePayload.full_name = fullName;
         if (phone) updatePayload.phone = phone;
         if (cccd) updatePayload.cccd = cccd;
@@ -112,7 +119,7 @@ export function BulkUserUpdateImportCard({ actor }: BulkUserUpdateImportCardProp
         if (bankName) updatePayload.bank_name = bankName;
         if (bankAccountNumber) updatePayload.bank_account_number = bankAccountNumber;
         if (bankAccountName) updatePayload.bank_account_name = bankAccountName;
-        if (bankAccountNote !== undefined) updatePayload.bank_account_note = bankAccountNote;
+        if (bankAccountNote) updatePayload.bank_account_note = bankAccountNote;
 
         if (Object.keys(updatePayload).length === 0) {
           skipped++;
@@ -161,7 +168,8 @@ export function BulkUserUpdateImportCard({ actor }: BulkUserUpdateImportCardProp
       </div>
       <div className="text-sm text-muted-foreground">
         Cập nhật hàng loạt thông tin tài khoản NLĐ đã tồn tại. Chỉ cập nhật các trường có giá trị
-        trong Excel, ô trống giữ nguyên dữ liệu hiện tại.
+        trong Excel, ô trống giữ nguyên dữ liệu hiện tại. Đối chiếu bằng tên đăng nhập.
+        Định dạng cột Mã tài khoản là Văn bản (Text) để giữ số 0 ở đầu.
       </div>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" className="rounded-full" onClick={downloadTemplate}>

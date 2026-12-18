@@ -29,6 +29,7 @@ export interface UserRecord {
   cccd?: string;
   cccd_issue_date?: string;
   uid?: string;
+  account_code?: string;
   role?: Role;
   approved?: boolean | string;
   approvalStatus?: "pending" | "approved" | "rejected";

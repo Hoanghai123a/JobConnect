@@ -30,7 +30,7 @@ function userSearchFilter(search: string) {
   const q = escapePb(search.trim());
   const roleFilter = '(role="user" || role="")';
   if (!q) return roleFilter;
-  const searchFilter = `(${["full_name", "username", "phone"]
+  const searchFilter = `(${["full_name", "username", "phone", "account_code"]
     .map((field) => `${field}~"${q}"`)
     .join(" || ")})`;
   return `${roleFilter} && ${searchFilter}`;
@@ -54,6 +54,7 @@ function AdminAccountsPage() {
     bank_account_note: "",
   });
   const [profileForm, setProfileForm] = useState({
+    account_code: "",
     full_name: "",
     cccd: "",
     phone: "",
@@ -98,6 +99,7 @@ function AdminAccountsPage() {
       bank_account_note: user.bank_account_note || "",
     });
     setProfileForm({
+      account_code: user.account_code || "",
       full_name: user.full_name || "",
       cccd: user.cccd || "",
       phone: user.phone || "",
@@ -124,6 +126,7 @@ function AdminAccountsPage() {
   const saveProfileUpdate = async () => {
     if (!detailUser) return;
     const payload = {
+      account_code: profileForm.account_code.trim(),
       full_name: profileForm.full_name.trim(),
       cccd: profileForm.cccd.trim(),
       phone: profileForm.phone.trim(),
@@ -207,7 +210,7 @@ function AdminAccountsPage() {
           autoComplete="off"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Tìm tài khoản theo tên, username, số điện thoại..."
+          placeholder="Tìm theo tên, tên đăng nhập, SĐT, mã tài khoản..."
           className="rounded-full"
         />
       </div>
@@ -243,6 +246,7 @@ function AdminAccountsPage() {
                       @{item.username || "chưa có username"} ·{" "}
                       {item.phone || "chưa có số điện thoại"}
                     </div>
+                    {item.account_code && <div className="mt-1 break-all text-xs text-muted-foreground">Mã tài khoản: {item.account_code}</div>}
                     {item.bank_account_number && (
                       <div className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
                         <Landmark className="h-3 w-3" />
@@ -278,6 +282,12 @@ function AdminAccountsPage() {
                   Thông tin cá nhân
                 </div>
                 <div className="grid grid-cols-2 gap-2">
+                  <div className="col-span-2 space-y-1.5">
+                    <Label htmlFor="account-code" className="text-xs">Mã tài khoản</Label>
+                    <Input id="account-code" maxLength={100} value={profileForm.account_code}
+                      onChange={(e) => setProfileForm((c) => ({ ...c, account_code: e.target.value }))}
+                      placeholder="Nhập mã tài khoản" className="rounded-xl" />
+                  </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs">Họ tên</Label>
                     <Input

@@ -286,6 +286,7 @@ function UserProfileForm() {
 
   useEffect(() => {
     setForm({
+      account_code: user?.account_code || "",
       full_name: user?.full_name || "",
       phone: user?.phone || "",
       cccd: user?.cccd || "",
@@ -305,6 +306,7 @@ function UserProfileForm() {
     try {
       const payload: Record<string, any> = isAdmin
         ? {
+            account_code: (form.account_code || "").trim(),
             full_name: form.full_name || "",
             phone: form.phone || "",
             bank_name: form.bank_name || "",
@@ -313,6 +315,7 @@ function UserProfileForm() {
             bank_account_note: form.bank_account_note || "",
           }
         : {
+            account_code: (form.account_code || "").trim(),
             full_name: form.full_name || "",
             phone: form.phone || "",
             cccd: form.cccd || "",
@@ -422,6 +425,12 @@ function UserProfileForm() {
           <Label className="text-xs">Tên đăng nhập</Label>
           <div className="rounded-md bg-muted px-3 py-2 text-sm">@{user?.username}</div>
         </div>
+        <TextField
+          label="Mã tài khoản"
+          value={form.account_code || ""}
+          onChange={(v) => setForm({ ...form, account_code: v.slice(0, 100) })}
+          placeholder="Nhập mã tài khoản"
+        />
         <TextField
           label="Họ và tên"
           value={form.full_name}
@@ -639,6 +648,7 @@ function AdminUsersPanel() {
     STT: i + 1,
     "Họ tên": u.full_name || "",
     "Tên đăng nhập": u.username || "",
+    "Mã tài khoản": String(u.account_code ?? ""),
     "Số điện thoại": u.phone || "",
     "Giới tính": u.gender || "",
     CCCD: u.cccd || "",
