@@ -28,13 +28,14 @@ type ChatMessage = {
 export async function batchLoadRoomPreviews(
   viewer: UserRecord,
   roomIds: string[],
+  options: { refresh?: boolean } = {},
 ): Promise<Map<string, RoomPreview>> {
   if (roomIds.length === 0) {
     return new Map();
   }
 
   try {
-    const cached = await readPreviewCache(viewer, roomIds);
+    const cached = await readPreviewCache(viewer, roomIds).catch(() => new Map<string, RoomPreview>());
     for (const [roomId, preview] of cached) {
       const seen = getSeen(`chat:${roomId}`, viewer.id);
       if (seen && preview.lastMessage && seen >= new Date(preview.lastMessage.created).getTime()) {
@@ -44,7 +45,7 @@ export async function batchLoadRoomPreviews(
       }
     }
     const cachedIds = new Set(cached.keys());
-    const missingIds = roomIds.filter((id) => !cachedIds.has(id));
+    const missingIds = options.refresh ? roomIds : roomIds.filter((id) => !cachedIds.has(id));
 
     if (missingIds.length === 0) {
       return cached;
@@ -78,7 +79,7 @@ export async function batchLoadRoomPreviews(
         // 3. Đếm unread messages
         const seenTimestamp = getSeen(`chat:${roomId}`, viewer.id);
         const seenIso = seenTimestamp
-          ? new Date(seenTimestamp).toISOString()
+          ? new Date(seenTimestamp).toISOString().replace("T", " ")
           : null;
 
         let unreadCount = 0;
@@ -123,7 +124,9 @@ export async function batchLoadRoomPreviews(
     // Chờ tất cả preview load xong
     const previews = await Promise.all(previewPromises);
 
-    await writePreviewCache(viewer, previews);
+    await writePreviewCache(viewer, previews).catch((error) => {
+      console.warn("Không lưu được bộ nhớ đệm trò chuyện:", error);
+    });
 
     const result = new Map(cached);
     for (const preview of previews) {

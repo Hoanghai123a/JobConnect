@@ -14,9 +14,10 @@ import { resolveBankName } from "@/lib/vn-banks";
 
 interface BulkUserUpdateImportCardProps {
   actor: UserRecord;
+  onUpdated?: () => void | Promise<void>;
 }
 
-export function BulkUserUpdateImportCard({ actor }: BulkUserUpdateImportCardProps) {
+export function BulkUserUpdateImportCard({ actor, onUpdated }: BulkUserUpdateImportCardProps) {
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<string>("");
 
@@ -158,6 +159,7 @@ export function BulkUserUpdateImportCard({ actor }: BulkUserUpdateImportCardProp
       toast.error(getUserErrorMessage(error, "Không đọc được file cập nhật tài khoản"));
     } finally {
       setImporting(false);
+      await onUpdated?.();
     }
   };
 
@@ -176,7 +178,7 @@ export function BulkUserUpdateImportCard({ actor }: BulkUserUpdateImportCardProp
           <FileSpreadsheet className="h-4 w-4" /> Tải file mẫu
         </Button>
         <label className="inline-flex">
-          <input type="file" accept=".xlsx,.xls" className="hidden" onChange={handleImport} />
+          <input type="file" accept=".xlsx,.xls" className="hidden" disabled={importing} onChange={handleImport} />
           <span className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground">
             <Upload className="h-4 w-4" /> {importing ? "Đang cập nhật..." : "Chọn file cập nhật"}
           </span>

@@ -54,6 +54,7 @@ import { resolveBankName } from "@/lib/vn-banks";
 import { BankPicker } from "@/components/ui/BankPicker";
 import { FactoryPicker, UserPicker } from "@/components/workforce/UserPicker";
 import { exportToExcel, formatDateOnly } from "@/lib/excel";
+import { BulkUserUpdateImportCard } from "@/components/imports/BulkUserUpdateImportCard";
 import { normalizeDate } from "@/lib/date-utils";
 import { escapePb } from "@/lib/pocketbase-utils";
 import { isUserApproved } from "@/lib/user-approval";
@@ -564,6 +565,7 @@ function AdminUsersPanel() {
   const [roleValue, setRoleValue] = useState<Role>("user");
   const [createOpen, setCreateOpen] = useState(false);
   const [actionSheetOpen, setActionSheetOpen] = useState(false);
+  const [bulkUpdateOpen, setBulkUpdateOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [requireApproval, setRequireApproval] = useState(true);
   const [settingsId, setSettingsId] = useState<string | null>(null);
@@ -1250,6 +1252,16 @@ function AdminUsersPanel() {
               <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Nhập
               </div>
+              <Button
+                variant="outline"
+                className="w-full justify-start rounded-2xl"
+                onClick={() => {
+                  setActionSheetOpen(false);
+                  setBulkUpdateOpen(true);
+                }}
+              >
+                <FileSpreadsheet className="h-4 w-4" /> Cập nhật tài khoản từ Excel
+              </Button>
               <Link
                 to="/admin/imports"
                 onClick={() => setActionSheetOpen(false)}
@@ -1372,6 +1384,17 @@ function AdminUsersPanel() {
           </div>
         </SheetContent>
       </Sheet>
+      <Dialog open={bulkUpdateOpen} onOpenChange={setBulkUpdateOpen}>
+        <DialogContent className="max-h-[88dvh] overflow-y-auto rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Cập nhật tài khoản từ Excel</DialogTitle>
+            <DialogDescription>
+              Cập nhật mã tài khoản và thông tin của nhiều người dùng bằng tên đăng nhập.
+            </DialogDescription>
+          </DialogHeader>
+          {me && <BulkUserUpdateImportCard actor={me} onUpdated={load} />}
+        </DialogContent>
+      </Dialog>
 
       {filtered.length > 0 && (
         <label className="flex items-center gap-2 px-1 text-xs text-muted-foreground">

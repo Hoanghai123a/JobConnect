@@ -842,7 +842,7 @@ function RoomListItem({
         </div>
       </div>
       {unreadCount > 0 && (
-        <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow-sm">
+        <span aria-label={`${unreadCount} tin nhắn chưa đọc`} className="inline-flex shrink-0 min-w-6 items-center justify-center rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white shadow-sm">
           {unreadCount > 9 ? "9+" : unreadCount}
         </span>
       )}

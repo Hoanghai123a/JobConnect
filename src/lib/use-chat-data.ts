@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { UserRecord } from "./pocketbase";
 import { pb } from "./pocketbase";
 import { batchLoadRoomPreviews } from "./chat-batch-api";
@@ -94,11 +94,12 @@ export function useChatRoomList(params: {
           : Promise.resolve([]),
       ]);
 
-      const roomIds = rooms.map((r) => r.id);
+      const memberIds = new Set(memberships.map((member) => member.room));
+      const roomIds = rooms.filter((room) => isAdmin || room.is_default || memberIds.has(room.id)).map((room) => room.id);
       let previews = new Map<string, RoomPreview>();
 
       if (viewer && roomIds.length > 0) {
-        previews = await batchLoadRoomPreviews(viewer, roomIds);
+        previews = await batchLoadRoomPreviews(viewer, roomIds, { refresh: true });
       }
 
       setData({
@@ -121,6 +122,29 @@ export function useChatRoomList(params: {
   useEffect(() => {
     void loadData();
   }, [viewer?.id, isAdmin, isGuest, reloadToken]);
+
+  const loadRef = useRef(loadData);
+  loadRef.current = loadData;
+  useEffect(() => {
+    let pending = false;
+    const refresh = async () => {
+      if (pending || document.visibilityState !== "visible") return;
+      pending = true;
+      try {
+        await loadRef.current();
+      } finally {
+        pending = false;
+      }
+    };
+    const timer = window.setInterval(() => void refresh(), 15000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
 
   return { data, loading, updating, error };
 }
